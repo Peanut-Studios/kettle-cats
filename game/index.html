@@ -2,45 +2,93 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Slime Smack</title>
-<link rel="icon" href="assets/sprites/slime.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6e6d2">
+<title>Kettle Cats</title>
+<link rel="icon" href="assets/sprites/face.png">
+<link rel="preload" href="assets/fonts/Baloo2.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="assets/fonts/Quicksand.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<!-- SAMPLE GAME "Slime Smack". Keep the frame (top bar, stage, side panel, modal, tip, toasts); replace the rest. -->
 <div id="app">
   <header class="topbar">
-    <div class="brand"><img src="assets/sprites/slime.png" alt="" class="px brand-ico"><span>SLIME<br>SMACK</span></div>
+    <div class="brand"><img src="assets/sprites/face.png" alt="" class="brand-ico"><span>Kettle Cats</span></div>
     <div class="chips">
-      <div class="chip gold" data-tip="Slimes smacked."><img src="assets/sprites/coin.png" class="px" alt=""><b id="score">0</b></div>
-      <div class="chip hearts" data-tip="A wrong lane or an escape costs a heart."><span id="hearts"></span></div>
-      <div class="chip"><span class="lbl">BEST</span><b id="best">0</b></div>
+      <div class="chip coins" id="chipCoins" data-tip="<h4>Coins</h4>Earned by every dish your cats cook. Spend them on stations, cats and rooms.">
+        <img src="assets/sprites/coin.png" alt=""><b id="coins">0</b>
+      </div>
+      <div class="chip rate" data-tip="<h4>Coins per second</h4>Everything your cats cook right now, with purring and parties.">
+        <b id="rate">0</b><span class="unit">/s</span>
+      </div>
+      <div class="chip hearts" id="chipHearts" data-tip="<h4>Hearts</h4>From petting, purring cats and the gift bird. Spend them on decor and hats.">
+        <img src="assets/sprites/heart.png" alt=""><b id="hearts">0</b>
+      </div>
+      <div class="chip cozy" id="chipCozy" data-tip="">
+        <img src="assets/sprites/sparkles.png" alt=""><span class="lbl">Cozy</span><b id="cozy">x1.00</b>
+      </div>
+      <div class="chip party" id="chipParty" data-tip="<h4>Tea Party!</h4>Every station cooks 3x as fast.">
+        <img src="assets/sprites/teacup.png" alt=""><span class="lbl">Party</span><b id="party">0s</b>
+      </div>
+    </div>
+    <div class="tools">
+      <div class="saved" id="saved" data-tip="Your tea house saves itself every few seconds."><img src="assets/sprites/floppy.png" alt=""><span>Saved</span></div>
+      <button class="icon-btn" id="muteBtn" data-act="mute" data-tip="Sound on/off <kbd>M</kbd>" aria-label="Sound"><img src="assets/sprites/speaker.png" alt=""></button>
+      <button class="icon-btn" data-act="settings" data-tip="Settings and save code" aria-label="Settings"><img src="assets/sprites/gear.png" alt=""></button>
     </div>
   </header>
+
   <main class="layout">
-    <section class="col-left">
-      <div class="panel stage-panel">
-        <div class="stage-wrap" id="stageWrap">
-          <canvas id="scene" width="320" height="180"></canvas>
-          <div class="banner" id="banner"></div>
-          <div class="floaters" id="floaters"></div>
+    <section class="col col-left panel">
+      <div class="panel-h">
+        <div class="ph-title"><img id="roomIco" src="assets/sprites/tea.png" alt=""><span id="roomName">Kitchen Nook</span></div>
+        <div class="mult" role="group" aria-label="Buy amount">
+          <button class="mult-btn on" data-act="mult" data-mult="1">x1</button><button class="mult-btn" data-act="mult" data-mult="10">x10</button><button class="mult-btn" data-act="mult" data-mult="max">Max</button>
         </div>
       </div>
-      <div class="panel"><div class="lanes" id="lanes"></div></div>
+      <div class="stations" id="stations"></div>
     </section>
-    <section class="col-right">
-      <div class="panel side">
-        <div class="panel-h"><span>HOW TO PLAY</span></div>
-        <p>A slime pops out of a hole. <em>Smack its lane</em> before it escapes.</p>
-        <p>Keys <em>1-5</em> or click. Wrong lane or an escape costs a heart. It gets faster.</p>
+
+    <section class="col col-mid">
+      <nav class="rooms" id="rooms"></nav>
+      <div class="stage panel" id="stagePanel">
+        <div class="stage-wrap" id="stageWrap">
+          <canvas id="scene" width="640" height="360"></canvas>
+          <div class="banners" id="banners"></div>
+        </div>
+      </div>
+      <div class="goal panel" id="goal">
+        <img class="goal-ico" id="goalIco" src="assets/sprites/house.png" alt="">
+        <div class="goal-body">
+          <div class="goal-top"><span class="goal-kicker">Next goal</span><span class="goal-text" id="goalText"></span><span class="goal-num" id="goalNum"></span></div>
+          <div class="bar goal-bar"><i id="goalFill"></i></div>
+        </div>
+      </div>
+      <div class="diary panel">
+        <div class="diary-h"><img src="assets/sprites/books.png" alt=""><span>Tea house diary</span><span class="diary-hint">Click a cat to pet it · keys 1-4 change rooms</span></div>
+        <ul class="diary-list" id="diary"></ul>
+      </div>
+    </section>
+
+    <section class="col col-right panel">
+      <div class="side-tabs" role="tablist">
+        <button class="side-tab on" data-tab="cats"><img src="assets/sprites/paws.png" alt=""><span>Cats</span><i class="dot"></i></button>
+        <button class="side-tab" data-tab="decor"><img src="assets/sprites/couch.png" alt=""><span>Decor</span><i class="dot"></i></button>
+        <button class="side-tab" data-tab="hats"><img src="assets/sprites/tophat.png" alt=""><span>Hats</span><i class="dot"></i></button>
+      </div>
+      <div class="side-body">
+        <div class="pane on" id="pane-cats"></div>
+        <div class="pane" id="pane-decor"></div>
+        <div class="pane" id="pane-hats"></div>
       </div>
     </section>
   </main>
 </div>
+
 <div class="modal" id="modal"><div class="modal-card" id="modalCard"></div></div>
 <div class="tip" id="tip"></div>
 <div class="toasts" id="toasts"></div>
+<div class="loading" id="loading"><img src="assets/sprites/face.png" alt=""><span>Warming the kettle…</span></div>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

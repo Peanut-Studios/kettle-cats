@@ -5,6 +5,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+echo "== template leftovers (the sample game must not ship as this game)"
+node tools/check_sample.mjs
+
+echo "== audio levels and latency"
+node tools/audio_check.mjs
+
 echo "== syntax"
 for f in game/js/*.js tests/*.mjs tools/*.mjs; do node --check "$f"; done
 

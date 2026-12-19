@@ -1,33 +1,31 @@
-# Web game template
+# Kettle Cats
 
-The studio template for small web games: a crisp HTML/CSS interface around a small pixel-art canvas, a bot that playtests every change, branches that ship themselves when CI passes, and `main` shipping to itch.io. A game is about 0.5 MB, with no engine and no build step.
+A cozy idle tea house run by sleepy cats. Adopt cats, give each one a station, pet them (a purring cat works twice as fast), decorate the rooms with hearts and let the kettle sing while you are away. The goal is the Moon Festival: open all four rooms and build the Mooncake Oven to level 25. Then the tea house keeps going.
 
-It ships a tiny sample game, "Slime Smack", so everything runs from the first commit. The full reference game is `MiBingy/pocket-warband`.
-
-## New game
-1. `tools/new_game.sh <repo-name>` (or GitHub "Use this template"). Then add the repo secret `BUTLER_API_KEY`. The itch.io slug defaults to the repo name; set the repo variable `ITCH_GAME` if it differs.
-2. Nothing to do on itch.io. Within 15 minutes the itch-covers job on the studio PC (TELETRAAN1) creates the page as a Draft (Kind: HTML, title and tagline from the repo description "Title: tagline") and re-runs the build so it ships there.
-3. Fill in `GAME.md`. Replace everything marked `SAMPLE` (see `CLAUDE.md`).
-4. Nothing to do on the itch.io page by hand. After the first push from `main`, the itch-covers job on the studio PC (TELETRAAN1, every 15 minutes) uploads `itch/cover.png` (630x500) as the cover, ticks "This file will be played in the browser" on the `html5` upload, and sets the embed from `itch/embed.json`: 1280x720, fullscreen button, mobile friendly, landscape. Change that file if a game needs another size. The store page (tagline, genre, tags, description) comes from `itch/page.json` the same way. Never leave the embed on "Auto-detect size": it only works for Unity, and the page then shows "No dimensions provided or detected".
+`GAME.md` is the design and the scope, `docs/ARCHITECTURE.md` the contract between modules, `CLAUDE.md` the repo rules. Plain JavaScript modules, HTML and CSS: no engine, no build step, `game/` is the web build.
 
 ## Commands
 ```bash
-npm run dev               # serve game/ on http://127.0.0.1:8080/ (add ?seed=123 for a fixed game)
-node tests/playtest.mjs   # rule checks + the bot plays whole games
-node tests/smoke.mjs      # the bot plays a whole game in Chromium by clicking; screenshots to build/screens
+npm run dev               # serve game/ on http://127.0.0.1:8080/ (?seed=123 fixed seed, ?fresh ignore the save, ?manual stop the clock)
+node tests/playtest.mjs   # rule checks + the bot plays whole games (pacing to room 2 and to the Moon Festival)
+node tests/smoke.mjs      # the bot plays through the real page in Chromium by clicking; screenshots to build/screens
 tools/verify.sh           # everything above + the web build in build/web
+node tools/audio_check.mjs  # renders every sound offline: peak / RMS dBFS, no silence, no clipping, play() starts instantly
 node tools/cover.mjs      # itch.io cover to itch/cover.png, from tools/cover.html
-python3 tools/atlas_sheet.py slime bat   # contact sheet of art_sources/atlas folders, to pick sprites
-python3 tools/import_art.py              # copy the picks into game/assets/sprites
+python3 tools/import_art.py <fluentui-emoji clone>  # copy the picked Fluent Emoji 3D sprites into game/assets/sprites
 tools/ship.sh             # butler push build/web to itch.io (CI does this from main)
 ```
-Playwright: `npm ci && npx playwright install chromium` (CI does this).
+Playwright: `npm ci && npx playwright install chromium` (CI does this). To listen to every sound by hand, serve the repo root (`node tools/serve.mjs . 8080`) and open http://127.0.0.1:8080/tools/audio_check.html.
 
 ## Layout
-- `game/`: the web build. `index.html`, `css/style.css` (all colors in `:root`), `js/` (`data.js` content, `logic.js` rules, `scene.js` canvas, `main.js` wiring, `bot.js` playtest bot, `rng.js` seeded RNG), `assets/` sprites and fonts.
+- `game/`: the web build. `index.html`, `css/style.css` (colors in `:root`), `js/`: `data.js` content and tuning, `logic.js` rules (pure, runs in Node), `bot.js` playtest bot, `scene.js` and `sprites.js` the canvas, `audio.js` the Web Audio synth (sound effects and generative music, no audio files), `main.js`, `ui.js` and `save.js` the page and saving. `assets/` sprites (Fluent Emoji 3D) and fonts (Baloo 2, Quicksand).
 - `tests/`: `playtest.mjs` (Node) and `smoke.mjs` (Chromium).
-- `tools/`: verify, ship, cover, art import, dev server, new game.
-- `art_sources/atlas/`: 413 CC0 16x16 sprites to pick from (not shipped).
+- `tools/`: verify, ship, cover, audio check, art import, dev server.
+- `itch/`: `cover.png` (630x500), `embed.json` (1280x720, fullscreen button, mobile friendly, landscape), `page.json` (store page: tagline, genre, tags, description).
+- Credits for every outside asset are in `CREDITS.md`.
+
+## itch.io
+Nothing to do on the itch.io page by hand. The repo needs the secret `BUTLER_API_KEY` (the itch.io slug defaults to the repo name; set the repo variable `ITCH_GAME` if it differs). Every 15 minutes the itch-covers job on the studio PC (TELETRAAN1) uploads `itch/cover.png` as the cover, ticks "This file will be played in the browser" on the `html5` upload, sets the embed from `itch/embed.json` and the store page from `itch/page.json`. Never leave the embed on "Auto-detect size": it only works for Unity.
 
 ## Auto-merge
 Pushing a `claude/*` branch is enough: `build` runs on the push, and when it passes `.github/workflows/automerge.yml` merges the branch's PR, or opens one itself, or (if Actions may not open PRs) merges the branch into main directly. Then the main build ships to itch.io. A sweep every 15 minutes starts the build of recent `claude/*` branches that have neither a PR nor a build. Open the branch as a draft PR, or label its PR `hold`, to stop it shipping.
