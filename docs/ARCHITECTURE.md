@@ -71,13 +71,14 @@ Names: `click`, `pet` (purr + mrrp), `coin` (opts.big), `upgrade`, `milestone`, 
 
 ## UI (index.html, main.js, ui.js, ui-kit.js, ui-modals.js, save.js)
 - `main.js`: boot (sprites, fonts and the save load in parallel), the loop (`game.step(dt)` with real dt capped at 0.25 s, paused while the tab is hidden; coming back after over 60 s applies offline earnings), input (canvas → `scene.hit`; keys 1-4 and M), `flush()` = `game.drain()` → `scene.handle`, `audio.handle`, `ui.handle` (also opens the festival card), and `window.__pw`.
-- `ui.js` (`UI`): top bar, room tabs, station cards, the Cats / Decor / Hats panes, goal bar. `ui.render(dt, force)`: numbers and dish bars every frame (text set only when it changes), panels at ~8 Hz; a panel's DOM is rebuilt only when its structure key changes (and never while one of its `<select>` is focused). `ui.handle(events, game)`: toasts, banners over the stage, the diary, bumps.
-- `ui-kit.js`: DOM helpers, toasts, banners, diary, tooltips (`data-tip`, HTML allowed). `ui-modals.js`: title, away, settings, festival cards and a modal queue.
+- `ui.js` (`UI`): top bar, room pills, the side panel (Stations / Cats / Decor / Hats tabs), goal line. `ui.render(dt, force)`: numbers and dish bars every frame (text set only when it changes), panels at ~8 Hz; a panel's DOM is rebuilt only when its structure key changes (and never while one of its `<select>` is focused). `ui.handle(events, game)`: notices and bumps.
+- Layout (1280x720): a slim top bar (brand, coins with coins/s beneath, hearts, the tea party chip while one runs; a tiny saved icon, sound and settings icon buttons). Left: room pills, the scene (as big as fits, about 870 px wide), the goal line. Right: one side panel (348 px) lined up with the scene, tabs above it and a one-line hint below. `main.js` `fit()` sizes the scene and the panel. Under 1000 px wide everything stacks (scene first, then the panel) and the page scrolls.
+- `ui-kit.js`: DOM helpers, notices, tooltips (`data-tip`, HTML allowed). Notices (`toast`, `banner`) are one small pill at the top edge of the scene (`#toasts` inside `#stageWrap`); a new one replaces the one showing. `ui-modals.js`: title, away, settings, festival cards and a modal queue.
 - Portraits in the UI face right (CSS `.flip` when `mustFlip(FACING[COATS[coat].base], 'right')`).
 Selectors the smoke test uses (keep them):
 - title modal: `[data-act="start"]` (Continue or Start), `[data-act="new"]`.
 - room tabs: `[data-act="view"][data-room="i"]`; unlock: `[data-act="room"][data-room="i"]`.
-- stations: `[data-act="build"][data-station=id]`, `[data-act="upgrade"][data-station=id]` (buys at the current multiplier), multiplier toggle `[data-act="mult"][data-mult="1|10|max"]`.
+- stations tab `[data-tab="stations"]` (open by default; the stations shown are those of the room on view): `[data-act="build"][data-station=id]`, `[data-act="upgrade"][data-station=id]` (buys at the current multiplier), multiplier toggle `[data-act="mult"][data-mult="1|10|max"]`.
 - cats tab `[data-tab="cats"]`: `[data-act="adopt"]`, assign: `select[data-assign=catId]` (value station id or ''), pet buttons are on the canvas only.
 - decor tab `[data-tab="decor"]`: `[data-act="decor"][data-item=id]`.
 - hats tab `[data-tab="hats"]`: `[data-act="buy-hat"][data-hat=id]`, `select[data-wear=hatId]` (value cat id or '').

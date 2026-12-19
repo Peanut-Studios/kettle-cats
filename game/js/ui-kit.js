@@ -1,7 +1,5 @@
-// Small page helpers shared by the UI modules: elements, sprites, toasts, banners,
-// the diary, tooltips and little bump animations. No game rules here.
-import { THEME } from './data.js';
-
+// Small page helpers shared by the UI modules: elements, sprites, notices (toasts and
+// banners), tooltips and little bump animations. No game rules here.
 export const $ = (id) => document.getElementById(id);
 export const SPR = (id) => `assets/sprites/${id}.png`;
 export const img = (id, cls = '') => `<img src="${SPR(id)}" alt=""${cls ? ` class="${cls}"` : ''}>`;
@@ -28,48 +26,28 @@ export function pulse(el, cls) {
   setTimeout(done, 900);
 }
 
-// ---------- toasts ----------
-export function toast(html, icon = 'sparkles', cls = '') {
+// ---------- notices: one small pill near the top of the stage, one at a time ----------
+// A new notice replaces the one showing, so nothing stacks over the scene.
+let noticeT = 0;
+function notice(inner, cls, ms) {
   const box = $('toasts');
-  while (box.children.length >= 2) box.firstChild.remove();
+  box.replaceChildren();
   const el = document.createElement('div');
   el.className = `toast ${cls}`;
-  el.innerHTML = `${img(icon)}<span>${html}</span>`;
+  el.style.setProperty('--life', `${ms}ms`);
+  el.innerHTML = inner;
   box.appendChild(el);
-  setTimeout(() => el.remove(), 3700);
+  clearTimeout(noticeT);
+  noticeT = setTimeout(() => el.remove(), ms + 50);
 }
 
-// ---------- banners over the stage ----------
+export function toast(html, icon = 'sparkles', cls = '') {
+  notice(`${img(icon)}<span>${html}</span>`, cls, 2600);
+}
+
+// A milestone or a new room: the same pill, with a title and a short line.
 export function banner(title, sub, icon, cls = '') {
-  const box = $('banners');
-  while (box.children.length >= 2) box.firstChild.remove();
-  const el = document.createElement('div');
-  el.className = `banner ${cls}`;
-  el.innerHTML = `${img(icon)}<div><div class="bt">${title}</div>${sub ? `<div class="bs">${sub}</div>` : ''}</div>`;
-  box.appendChild(el);
-  setTimeout(() => el.remove(), 3100);
-}
-
-// ---------- diary (a short log of what happened) ----------
-export function clockOf(time) {
-  const f = ((time % THEME.dayLength) + THEME.dayLength) % THEME.dayLength / THEME.dayLength;
-  const mins = Math.floor((f * 24 * 60 + 6 * 60) % (24 * 60)); // day starts at 6:00
-  return `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
-}
-
-export function diary(icon, html, time, key = '') {
-  const list = $('diary');
-  const first = list.firstElementChild;
-  if (key && first && first.dataset.key === key) { // merge repeats (a station levelling up again)
-    first.querySelector('span').innerHTML = html;
-    first.querySelector('time').textContent = clockOf(time);
-    return;
-  }
-  const li = document.createElement('li');
-  li.dataset.key = key;
-  li.innerHTML = `${img(icon)}<span>${html}</span><time>${clockOf(time)}</time>`;
-  list.prepend(li);
-  while (list.children.length > 12) list.lastChild.remove();
+  notice(`${img(icon)}<span><b>${title}</b>${sub ? ` <small>${sub}</small>` : ''}</span>`, `big ${cls}`, 2600);
 }
 
 // ---------- tooltips: any element with data-tip (HTML allowed) ----------

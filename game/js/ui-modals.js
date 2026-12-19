@@ -51,7 +51,7 @@ export function awayHTML(off) {
     <p>For <b>${t}</b> the cats kept the kettle singing${off.capped ? ' (up to 12 hours count)' : ''}.</p>
     <div class="gains"><div class="gain c">${img('coin')}<div><b>${fmt(off.coins)}</b><small>coins</small></div></div>
       <div class="gain h">${img('heart')}<div><b>${fmt(off.hearts)}</b><small>hearts</small></div></div></div>
-    <div class="row"><button class="btn matcha big" data-act="close">${img('paws')}Back to the cats</button></div>
+    <div class="row"><button class="btn big" data-act="close">${img('paws')}Back to the cats</button></div>
     <div class="fine">Cats work at 60% while you are away, for up to 12 hours.</div>`;
 }
 
@@ -90,7 +90,7 @@ export function settingsHTML({ volume, muted, music, rain, where }) {
     <div class="set-row"><div class="lb">Rain on the window<small>Soft rain sounds now and then</small></div><button class="switch${rain ? ' on' : ''}" data-act="set-rain" aria-label="Rain"></button></div>
     <div class="set-col"><div class="lb">Save code <small>copy it as a backup, or paste one and press Load</small></div>
       <textarea class="code" id="codeOut" spellcheck="false" aria-label="Save code"></textarea>
-      <div class="r"><button class="btn sky small" data-act="copy-code">${img('floppy')}Copy code</button><button class="btn matcha small" data-act="load-code">Load pasted code</button></div>
+      <div class="r"><button class="btn small" data-act="copy-code">${img('floppy')}Copy code</button><button class="btn cream small" data-act="load-code">Load pasted code</button></div>
       <div class="msg" id="codeMsg"></div></div>
     <div class="store-note ${cls}">${esc(note)}</div>
     <div class="set-col"><div class="r" style="margin:0"><button class="btn cream small" data-act="reset">Reset the tea house…</button></div>

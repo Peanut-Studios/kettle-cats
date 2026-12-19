@@ -16,19 +16,13 @@
     <div class="brand"><img src="assets/sprites/face.png" alt="" class="brand-ico"><span>Kettle Cats</span></div>
     <div class="chips">
       <div class="chip coins" id="chipCoins" data-tip="<h4>Coins</h4>Earned by every dish your cats cook. Spend them on stations, cats and rooms.">
-        <img src="assets/sprites/coin.png" alt=""><b id="coins">0</b>
-      </div>
-      <div class="chip rate" data-tip="<h4>Coins per second</h4>Everything your cats cook right now, with purring and parties.">
-        <b id="rate">0</b><span class="unit">/s</span>
+        <img src="assets/sprites/coin.png" alt=""><span class="cv"><b id="coins">0</b><small><span id="rate">0</span>/s</small></span>
       </div>
       <div class="chip hearts" id="chipHearts" data-tip="<h4>Hearts</h4>From petting, purring cats and the gift bird. Spend them on decor and hats.">
         <img src="assets/sprites/heart.png" alt=""><b id="hearts">0</b>
       </div>
-      <div class="chip cozy" id="chipCozy" data-tip="">
-        <img src="assets/sprites/sparkles.png" alt=""><span class="lbl">Cozy</span><b id="cozy">x1.00</b>
-      </div>
       <div class="chip party" id="chipParty" data-tip="<h4>Tea Party!</h4>Every station cooks 3x as fast.">
-        <img src="assets/sprites/teacup.png" alt=""><span class="lbl">Party</span><b id="party">0s</b>
+        <img src="assets/sprites/teacup.png" alt=""><b id="party">0s</b>
       </div>
     </div>
     <div class="tools">
@@ -39,55 +33,52 @@
   </header>
 
   <main class="layout">
-    <section class="col col-left panel">
-      <div class="panel-h">
-        <div class="ph-title"><img id="roomIco" src="assets/sprites/tea.png" alt=""><span id="roomName">Kitchen Nook</span></div>
-        <div class="mult" role="group" aria-label="Buy amount">
-          <button class="mult-btn on" data-act="mult" data-mult="1">x1</button><button class="mult-btn" data-act="mult" data-mult="10">x10</button><button class="mult-btn" data-act="mult" data-mult="max">Max</button>
+    <section class="play" id="play">
+      <div class="play-inner" id="playInner">
+        <nav class="rooms" id="rooms"></nav>
+        <div class="stage" id="stagePanel">
+          <div class="stage-wrap" id="stageWrap">
+            <canvas id="scene" width="640" height="360"></canvas>
+            <div class="notices" id="toasts"></div>
+          </div>
         </div>
-      </div>
-      <div class="stations" id="stations"></div>
-    </section>
-
-    <section class="col col-mid">
-      <nav class="rooms" id="rooms"></nav>
-      <div class="stage panel" id="stagePanel">
-        <div class="stage-wrap" id="stageWrap">
-          <canvas id="scene" width="640" height="360"></canvas>
-          <div class="banners" id="banners"></div>
-        </div>
-      </div>
-      <div class="goal panel" id="goal">
-        <img class="goal-ico" id="goalIco" src="assets/sprites/house.png" alt="">
-        <div class="goal-body">
-          <div class="goal-top"><span class="goal-kicker">Next goal</span><span class="goal-text" id="goalText"></span><span class="goal-num" id="goalNum"></span></div>
+        <div class="goal" id="goal">
+          <img class="goal-ico" id="goalIco" src="assets/sprites/house.png" alt="">
+          <span class="goal-text" id="goalText"></span>
           <div class="bar goal-bar"><i id="goalFill"></i></div>
+          <span class="goal-num" id="goalNum"></span>
         </div>
-      </div>
-      <div class="diary panel">
-        <div class="diary-h"><img src="assets/sprites/books.png" alt=""><span>Tea house diary</span><span class="diary-hint">Click a cat to pet it · keys 1-4 change rooms</span></div>
-        <ul class="diary-list" id="diary"></ul>
       </div>
     </section>
 
-    <section class="col col-right panel">
+    <section class="side" id="side">
       <div class="side-tabs" role="tablist">
-        <button class="side-tab on" data-tab="cats"><img src="assets/sprites/paws.png" alt=""><span>Cats</span><i class="dot"></i></button>
+        <button class="side-tab on" data-tab="stations"><img src="assets/sprites/tea.png" alt=""><span>Stations</span><i class="dot"></i></button>
+        <button class="side-tab" data-tab="cats"><img src="assets/sprites/paws.png" alt=""><span>Cats</span><i class="dot"></i></button>
         <button class="side-tab" data-tab="decor"><img src="assets/sprites/couch.png" alt=""><span>Decor</span><i class="dot"></i></button>
         <button class="side-tab" data-tab="hats"><img src="assets/sprites/tophat.png" alt=""><span>Hats</span><i class="dot"></i></button>
       </div>
-      <div class="side-body">
-        <div class="pane on" id="pane-cats"></div>
+      <div class="side-body panel">
+        <div class="pane on" id="pane-stations">
+          <div class="pane-h">
+            <div class="ph-title"><img id="roomIco" src="assets/sprites/tea.png" alt=""><span id="roomName">Kitchen Nook</span></div>
+            <div class="mult" role="group" aria-label="Buy amount">
+              <button class="mult-btn on" data-act="mult" data-mult="1">x1</button><button class="mult-btn" data-act="mult" data-mult="10">x10</button><button class="mult-btn" data-act="mult" data-mult="max">Max</button>
+            </div>
+          </div>
+          <div class="stations" id="stations"></div>
+        </div>
+        <div class="pane" id="pane-cats"></div>
         <div class="pane" id="pane-decor"></div>
         <div class="pane" id="pane-hats"></div>
       </div>
+      <div class="side-foot">Tap a cat to pet it · a purring cat cooks twice as fast</div>
     </section>
   </main>
 </div>
 
 <div class="modal" id="modal"><div class="modal-card" id="modalCard"></div></div>
 <div class="tip" id="tip"></div>
-<div class="toasts" id="toasts"></div>
 <div class="loading" id="loading"><img src="assets/sprites/face.png" alt=""><span>Warming the kettle…</span></div>
 <script type="module" src="js/main.js"></script>
 </body>
