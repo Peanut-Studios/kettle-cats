@@ -57,9 +57,10 @@ async function perform(a) {
     }
     case 'bird': return clickCanvas(await ev(() => window.__pw.birdPoint()));
     case 'room': await page.click(`[data-act="room"][data-room="${a.room}"]`, { timeout: 3000 }); return true;
-    case 'build': await viewRoom(await roomOf(a.station)); await page.click(`[data-act="build"][data-station="${a.station}"]`, { timeout: 3000 }); return true;
+    case 'build': await viewRoom(await roomOf(a.station)); await openTab('stations'); await page.click(`[data-act="build"][data-station="${a.station}"]`, { timeout: 3000 }); return true;
     case 'upgrade':
       await viewRoom(await roomOf(a.station));
+      await openTab('stations');
       await page.click(`[data-act="mult"][data-mult="${a.n}"]`, { timeout: 3000 });
       await page.click(`[data-act="upgrade"][data-station="${a.station}"]`, { timeout: 3000 });
       return true;
@@ -106,12 +107,13 @@ try {
       missed++;
       break; // let time pass before asking again
     }
-    if (!done.early && s.t >= 150) { done.early = true; await viewRoom(0); await shot('2-early'); }
+    if (!done.early && s.t >= 150) { done.early = true; await viewRoom(0); await openTab('stations'); await shot('2-early'); }
     for (const r of [1, 2, 3]) {
       if (s.rooms > r && opened[r] === undefined) opened[r] = s.t;
       if (opened[r] !== undefined && !done[r] && s.t >= opened[r] + 300) {
         done[r] = true;
         await viewRoom(r);
+        await openTab('stations');
         await page.waitForTimeout(250);
         await shot(roomShots[r]);
       }

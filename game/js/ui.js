@@ -1,5 +1,5 @@
 // The page around the scene: top bar, room tabs, station cards, the cats / decor / hats
-// panels, the goal bar and reactions to game events (toasts, banners, diary).
+// panels, the goal bar and reactions to game events (one notice at a time).
 // Panels are rebuilt only when their structure changes (keyed); numbers update in place,
 // so an open <select> is never destroyed under the player's cursor.
 import {
@@ -8,12 +8,11 @@ import {
 } from './data.js';
 import { friendLevel } from './logic.js';
 import {
-  $, SPR, img, coin, esc, setText, setHTML, setWidth, setDisabled, toggle, pulse, toast, banner, diary,
+  $, SPR, img, coin, esc, setText, setHTML, setWidth, setDisabled, toggle, pulse, toast, banner,
 } from './ui-kit.js';
 
 const BY_ROOM = ROOMS.map((_, i) => STATIONS.filter((s) => s.room === i));
-const kindChip = (k) => `<span class="kind k-${k}">${KINDS[k].name}</span>`;
-const prevMilestone = (lv) => RULES.milestones.filter((m) => m <= lv).pop() || 0;
+const LOCK = '<svg class="lock" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="3" y="7" width="10" height="7" rx="2.2" fill="currentColor"/></svg>';
 const pct = (x) => `${Math.round(x * 100)}%`;
 
 export class UI {
@@ -24,7 +23,7 @@ export class UI {
     this.flush = flush; // drains game events after an action (main.js)
     this.view = 0;
     this.mult = 1;
-    this.tab = 'cats';
+    this.tab = 'stations';
     this.keys = {};
     this.portraits = {};
     this.slowT = 0;
@@ -86,7 +85,6 @@ export class UI {
       if (up) pulse($('chipHearts'), 'wiggle');
     }
     this.shown.heartsN = g.hearts;
-    setText($('cozy'), `x${g.cozyMult().toFixed(2)}`);
     const party = $('chipParty');
     toggle(party, 'on', g.party > 0);
     if (g.party > 0) setText($('party'), `${Math.ceil(g.party)}s`);
@@ -103,33 +101,27 @@ export class UI {
     }
   }
 
-  // ---------- room tabs ----------
+  // ---------- room pills (above the scene) ----------
   renderRooms(g) {
     const next = g.rooms < ROOMS.length ? g.rooms : -1;
-    const builtCounts = ROOMS.map((_, i) => BY_ROOM[i].filter((s) => g.isBuilt(s.id)).length).join('');
-    const key = `${g.rooms}|${this.view}|${next >= 0 && g.canUnlockRoom(next)}|${builtCounts}`;
+    const key = `${g.rooms}|${this.view}|${next >= 0 && g.canUnlockRoom(next)}`;
     if (!this.keyChanged('rooms', key)) return;
     $('rooms').innerHTML = ROOMS.map((r, i) => {
       if (i < g.rooms) {
-        const built = BY_ROOM[i].filter((s) => g.isBuilt(s.id)).length;
-        return `<button class="room-tab${i === this.view ? ' on' : ''}" data-act="view" data-room="${i}" data-tip="<h4>${r.name}</h4>${esc(r.blurb)}<br>Key <kbd>${i + 1}</kbd>">
-          ${img(r.icon)}<span class="rt"><span class="rn">${r.name}</span><span class="rs">${built}/3 stations</span></span></button>`;
+        return `<button class="room-tab${i === this.view ? ' on' : ''}" data-act="view" data-room="${i}" data-tip="<h4>${r.name}</h4>${esc(r.blurb)}<br>Key <kbd>${i + 1}</kbd>">${img(r.icon)}<span class="rn">${r.name}</span></button>`;
       }
-      const cost = `${img('coin')}${fmt(r.cost)}`;
-      if (i === next) {
-        const can = g.canUnlockRoom(i);
-        return `<div class="room-tab locked next" data-tip="<h4>${r.name}</h4>${esc(r.blurb)}<br>Opens for <b>${fmt(r.cost)}</b> coins.">
-          ${img(r.icon)}<span class="rt"><span class="rn">${r.name}</span><span class="rs">${cost}</span></span>
-          ${can ? `<button class="btn matcha ready" data-act="room" data-room="${i}">${img(r.icon)}Open ${fmt(r.cost)}</button>` : ''}</div>`;
+      const tip = `<h4>${r.name}</h4>${esc(r.blurb)}<br>${i === next ? `Opens for <b>${fmt(r.cost)}</b> coins.` : 'Open the rooms before it first.'}`;
+      if (i === next && g.canUnlockRoom(i)) {
+        return `<button class="room-tab open-next" data-act="room" data-room="${i}" data-tip="${tip}">${img(r.icon)}<span class="rn">Open ${r.name}</span><span class="rc">${coin(fmt(r.cost))}</span></button>`;
       }
-      return `<div class="room-tab locked far" data-tip="<h4>${r.name}</h4>Open the rooms before it first."><img src="${SPR(r.icon)}" alt=""><span class="rt"><span class="rn">${r.name}</span><span class="rs">${cost}</span></span></div>`;
+      return `<div class="room-tab locked${i === next ? ' next' : ''}" data-tip="${tip}">${img(r.icon)}${LOCK}${i === next ? `<span class="rc">${coin(fmt(r.cost))}</span>` : ''}</div>`;
     }).join('');
     const r = ROOMS[this.view];
     $('roomIco').src = SPR(r.icon);
     setText($('roomName'), r.name);
   }
 
-  // ---------- stations (left column) ----------
+  // ---------- stations (Stations tab): one calm card per station ----------
   renderStations(g) {
     const box = $('stations');
     const list = BY_ROOM[this.view];
@@ -143,33 +135,22 @@ export class UI {
       for (const s of list) {
         const root = box.querySelector(`[data-st="${s.id}"]`);
         const f = (n) => root.querySelector(`[data-f="${n}"]`);
-        this.stEls[s.id] = { root, lvl: f('lvl'), pbar: f('pbar'), prog: f('prog'), rate: f('rate'), dish: f('dish'), mst: f('mst'), msbar: f('msbar'), ulbl: f('ulbl'), ucost: f('ucost'), btn: root.querySelector('button') };
+        this.stEls[s.id] = { root, lvl: f('lvl'), pbar: f('pbar'), prog: f('prog'), rate: f('rate'), ulbl: f('ulbl'), ucost: f('ucost'), btn: root.querySelector('button') };
       }
     }
     for (const s of list) {
       const el = this.stEls[s.id];
       if (!g.isBuilt(s.id)) {
         setDisabled(el.btn, !g.canBuild(s.id));
-        toggle(el.btn, 'ready', g.canBuild(s.id));
         continue;
       }
       const info = g.stationInfo(s.id);
       setText(el.lvl, String(info.level));
       setText(el.rate, info.working ? `${fmt(info.rate)}/s` : 'idle');
-      setText(el.dish, `${s.dish} · ${fmt(info.dishValue)} each`);
       toggle(el.rate, 'idle', !info.working);
       toggle(el.root, 'purr', info.purring);
-      const nm = info.nextMilestone;
-      if (nm) {
-        setHTML(el.mst, `<b>x${info.speed * 2}</b> speed at Lv ${nm}`);
-        const pm = prevMilestone(info.level);
-        setWidth(el.msbar, (info.level - pm) / (nm - pm));
-      } else {
-        setHTML(el.mst, `<b>x${info.speed}</b> speed · all milestones!`);
-        setWidth(el.msbar, 1);
-      }
       const uc = g.upgradeCost(s.id, this.mult);
-      setText(el.ulbl, this.mult === 1 ? 'Upgrade' : `Upgrade +${uc.n}`);
+      setText(el.ulbl, this.mult === 1 ? 'Upgrade' : `+${uc.n} Lv`);
       setHTML(el.ucost, coin(fmt(uc.cost)));
       setDisabled(el.btn, uc.cost > g.coins);
       el.root.dataset.tip = this.stationTip(g, info);
@@ -179,31 +160,27 @@ export class UI {
   stationHTML(g, s) {
     const kind = `k-${s.kind}`;
     if (!g.isBuilt(s.id)) {
-      const idle = g.cats.some((c) => !c.station);
-      return `<div class="st unbuilt ${kind}" data-st="${s.id}">
-        <div class="st-top"><div class="st-ico">${img(s.sprite)}</div>
-          <div class="st-mid"><div class="st-name">${s.name}</div><div class="st-cat">Cooks <b>&nbsp;${s.dish}&nbsp;</b> ${kindChip(s.kind)}</div></div></div>
-        <div class="st-blurb">${idle ? 'A lounging cat will walk over and start cooking.' : 'Adopt a cat at the door to run it.'}</div>
-        <button class="btn" data-act="build" data-station="${s.id}">Build ${coin(fmt(s.cost))}</button></div>`;
+      return `<div class="st unbuilt ${kind}" data-st="${s.id}" data-tip="<h4>${s.name}</h4>Cooks ${s.dish.toLowerCase()} (${KINDS[s.kind].name.toLowerCase()}). ${g.cats.some((c) => !c.station) ? 'A lounging cat will walk over and start cooking.' : 'Adopt a cat at the door to run it.'}">
+        <div class="st-ico">${img(s.sprite)}</div>
+        <div class="st-mid"><div class="st-name">${s.name}</div><div class="st-cat">Not built yet</div></div>
+        <button class="btn" data-act="build" data-station="${s.id}"><span>Build</span><span class="cost">${coin(fmt(s.cost))}</span></button></div>`;
     }
     const cat = g.catOn(s.id);
     const def = cat && CAT_BY_ID[cat.id];
     const who = cat
       ? `${this.portrait(cat.id)}<span class="nm">${def.name}</span>${def.fav === s.kind ? '<span class="fav" title="Favourite dish">★</span>' : ''}${cat.hat ? img(HAT_BY_ID[cat.hat].sprite, 'hat-mini') : ''}`
-      : '<span class="none">No cat here · pick one in Cats</span>';
+      : '<span class="none">No cat yet</span>';
     return `<div class="st ${kind}" data-st="${s.id}">
-      <div class="st-top"><div class="st-ico">${img(s.sprite)}</div>
-        <div class="st-mid"><div class="st-name">${s.name}</div><div class="st-cat">${who}</div></div>
-        <div class="lvl">Lv <b data-f="lvl">1</b></div></div>
-      <div class="st-dish"><div class="st-dl"><span class="dn" data-f="dish"></span><span class="st-rate" data-f="rate"></span></div><div class="bar" data-f="pbar"><i data-f="prog"></i></div></div>
-      <div class="st-foot"><div class="ms"><div class="ms-t" data-f="mst"></div><div class="bar"><i data-f="msbar"></i></div></div>
-        <button class="btn matcha" data-act="upgrade" data-station="${s.id}"><span data-f="ulbl">Upgrade</span><span class="cost" data-f="ucost"></span></button></div></div>`;
+      <div class="st-ico">${img(s.sprite)}<span class="lvl">Lv <b data-f="lvl">1</b></span></div>
+      <div class="st-mid"><div class="st-name">${s.name}</div><div class="st-cat">${who}</div></div>
+      <button class="btn" data-act="upgrade" data-station="${s.id}"><span data-f="ulbl">Upgrade</span><span class="cost" data-f="ucost"></span></button>
+      <div class="bar slim" data-f="pbar"><i data-f="prog"></i></div><span class="st-rate" data-f="rate"></span></div>`;
   }
 
   stationTip(g, info) {
     const s = info.def;
     let t = `<h4>${s.name}</h4>Cooks a <b>${s.dish}</b> every ${info.dishTime < 1 ? info.dishTime.toFixed(2) : info.dishTime.toFixed(1)} s for <b>${fmt(info.dishValue)}</b> coins.`;
-    t += `<br>Milestone speed <em>x${info.speed}</em>`;
+    t += `<br>Speed <em>x${info.speed}</em>${info.nextMilestone ? `, <em>x${info.speed * 2}</em> at Lv ${info.nextMilestone}` : ' (every milestone reached)'}`;
     if (info.cat) {
       const cat = info.cat;
       const d = CAT_BY_ID[cat.id];
@@ -225,23 +202,22 @@ export class UI {
     const key = `${g.door[0] || ''}|${built}|` + g.cats.map((c) => `${c.id}:${c.station || ''}:${c.hat || ''}`).join(',');
     if (!this.busy(pane) && this.keyChanged('cats', key)) {
       const top = pane.scrollTop;
-      pane.innerHTML = this.doorHTML(g) + `<div class="sec-h">Your cats <small data-f="count"></small></div>`
-        + g.cats.map((c) => this.catHTML(g, c)).join('');
+      pane.innerHTML = this.doorHTML(g) + `<div class="sec-h">Your cats <small data-f="count"></small></div><div class="list">`
+        + g.cats.map((c) => this.catHTML(g, c)).join('') + '</div>';
       pane.scrollTop = top;
     }
     const adopt = pane.querySelector('[data-act="adopt"]');
-    if (adopt) { setDisabled(adopt, !g.canAdopt()); toggle(adopt, 'ready', g.canAdopt()); }
+    if (adopt) setDisabled(adopt, !g.canAdopt());
     const working = g.cats.filter((c) => c.station).length;
-    setText(pane.querySelector('[data-f="count"]'), `${g.cats.length} cats · ${working} cooking`);
+    setText(pane.querySelector('[data-f="count"]'), `${g.cats.length} · ${working} cooking`);
     for (const c of g.cats) {
       const card = pane.querySelector(`[data-cat="${c.id}"]`);
       if (!card) continue;
       const lv = friendLevel(c.pets);
       const need = RULES.friendLevels[lv];
       const prev = lv ? RULES.friendLevels[lv - 1] : 0;
-      setText(card.querySelector('[data-f="flv"]'), `Lv ${lv}`);
+      setText(card.querySelector('[data-f="flv"]'), String(lv));
       setWidth(card.querySelector('[data-f="fbar"]'), need ? (c.pets - prev) / (need - prev) : 1);
-      setText(card.querySelector('[data-f="fpets"]'), need ? `${c.pets}/${need}` : 'best friends');
       toggle(card, 'purr', c.purr > 0);
       const sel = card.querySelector('select');
       if (sel && document.activeElement !== sel && sel.value !== (c.station || '')) sel.value = c.station || '';
@@ -250,12 +226,12 @@ export class UI {
 
   doorHTML(g) {
     const id = g.nextAtDoor();
-    if (!id) return '<div class="card door empty">Every cat in town has a home here now. ♥</div>';
+    if (!id) return '<div class="door empty">Every cat in town has a home here now. ♥</div>';
     const d = CAT_BY_ID[id];
-    return `<div class="card door k-${d.fav}" data-tip="<h4>${d.name}</h4>Loves ${KINDS[d.fav].name.toLowerCase()} dishes: cooks <em>x${RULES.favMult}</em> on a ${KINDS[d.fav].name} station.">
-      <div class="door-row"><div class="pic">${this.portrait(id)}${img('door', 'doorico')}</div>
-      <div><div class="door-kicker">At the door</div><div class="door-name">${d.name} ${kindChip(d.fav)}</div><div class="door-bio">${esc(d.bio)}</div></div></div>
-      <button class="btn berry" data-act="adopt">${img('paws')}Adopt ${d.name} · ${coin(fmt(g.adoptCost()))}</button></div>`;
+    return `<div class="door k-${d.fav}" data-tip="<h4>${d.name}</h4>${esc(d.bio)}<br>Loves ${KINDS[d.fav].name.toLowerCase()} dishes: cooks <em>x${RULES.favMult}</em> on a ${KINDS[d.fav].name} station.">
+      <div class="pic">${this.portrait(id)}</div>
+      <div class="door-mid"><div class="door-kicker">At the door</div><div class="door-name">${d.name}</div><div class="door-bio">${esc(d.bio)}</div></div>
+      <button class="btn" data-act="adopt"><span>Adopt</span><span class="cost">${coin(fmt(g.adoptCost()))}</span></button></div>`;
   }
 
   catHTML(g, c) {
@@ -274,31 +250,35 @@ export class UI {
     }
     const hat = c.hat ? img(HAT_BY_ID[c.hat].sprite, 'hat') : '';
     const zz = c.station ? '' : '<span class="zz">z</span>';
-    return `<div class="card cat-card k-${d.fav}" data-cat="${c.id}" data-tip="<h4>${d.name}</h4>${esc(d.bio)}<br>Favourite: <em>${KINDS[d.fav].name}</em> (x${RULES.favMult}). Pet ${d.name} in the room to grow your friendship (+${Math.round(RULES.friendPerLevel * 100)}% per level).">
+    return `<div class="lrow cat-card k-${d.fav}" data-cat="${c.id}" data-tip="<h4>${d.name}</h4>${esc(d.bio)}<br>Favourite: <em>${KINDS[d.fav].name}</em> (x${RULES.favMult}). Pet ${d.name} in the room to grow your friendship (+${Math.round(RULES.friendPerLevel * 100)}% per level).">
       <div class="pic">${this.portrait(c.id)}${hat}${zz}</div>
-      <div class="cc-top"><span class="cc-name">${d.name}</span>${kindChip(d.fav)}</div>
-      <div class="friend">${img('heart')}<b data-f="flv">Lv 0</b><div class="bar"><i data-f="fbar"></i></div><span data-f="fpets"></span></div>
-      <select class="sel" data-assign="${c.id}" aria-label="Station for ${d.name}">${opts.join('')}</select></div>`;
+      <div class="cc-mid"><div class="cc-top"><span class="cc-name">${d.name}</span><i class="kdot"></i>
+        <span class="friend">${img('heart')}<b data-f="flv">0</b><span class="bar"><i data-f="fbar"></i></span></span></div>
+      <select class="sel" data-assign="${c.id}" aria-label="Station for ${d.name}">${opts.join('')}</select></div></div>`;
   }
 
-  // ---------- decor pane ----------
+  // ---------- decor pane (with the Cozy total) ----------
   renderDecor(g) {
     const pane = $('pane-decor');
     const key = `${g.rooms}|${g.decor.join(',')}`;
     if (this.keyChanged('decor', key)) {
       const top = pane.scrollTop;
-      let h = `<div class="card cozy-sum">${img('sparkles')}<div><div class="big" data-f="cozy"></div><div class="sm" data-f="cozym"></div></div></div>`;
+      let h = `<div class="pane-h" data-tip="<h4>Cozy</h4>Every point of Cozy adds ${Math.round(RULES.cozyPer * 100)}% to all income. Decor and lounging cats add Cozy.">
+        <div class="ph-title">${img('sparkles')}<span>Cozy <b data-f="cozy"></b></span></div><span class="ph-sub" data-f="cozym"></span></div>`;
       ROOMS.forEach((r, i) => {
         const items = DECOR.filter((d) => d.room === i);
+        if (i >= g.rooms) { h += `<div class="sec-h locked">${LOCK}<span>${r.name}</span><small>opens with the room</small></div>`; return; }
         const owned = items.filter((d) => g.decor.includes(d.id)).length;
-        h += `<div class="sec-h">${r.name}<small>${i < g.rooms ? `${owned}/4 placed` : 'locked'}</small></div><div class="grid2">`;
+        if (owned === items.length) { // a finished room folds into one quiet line
+          h += `<div class="sec-h done">${r.name}<span class="minis">${items.map((d) => `<span data-item-tile="${d.id}" data-tip="<h4>${d.name}</h4>+${d.cozy} Cozy">${img(d.sprite)}</span>`).join('')}</span><small>✓ all placed</small></div>`;
+          return;
+        }
+        h += `<div class="sec-h">${r.name}<small>${owned}/4 placed</small></div><div class="grid2">`;
         for (const d of items) {
           const own = g.decor.includes(d.id);
-          const open = i < g.rooms;
-          const foot = own ? '<div class="badge">✓ Placed</div>'
-            : open ? `<button class="btn berry small" data-act="decor" data-item="${d.id}">${img('heart')}${fmt(d.hearts)}</button>`
-              : `<div class="badge" style="color:var(--ink3)">${img('heart')}${fmt(d.hearts)}</div>`;
-          h += `<div class="card tile${own ? ' owned' : ''}${open ? '' : ' locked'}" data-item-tile="${d.id}" data-tip="<h4>${d.name}</h4>+${d.cozy} Cozy: all income +${Math.round(d.cozy * RULES.cozyPer * 100)}%.${open ? '' : `<br>Open the ${r.name} first.`}">
+          const foot = own ? '<div class="placed">✓ Placed</div>'
+            : `<button class="btn small" data-act="decor" data-item="${d.id}">${img('heart')}${fmt(d.hearts)}</button>`;
+          h += `<div class="tile${own ? ' owned' : ''}" data-item-tile="${d.id}" data-tip="<h4>${d.name}</h4>+${d.cozy} Cozy: all income +${Math.round(d.cozy * RULES.cozyPer * 100)}%.">
             ${img(d.sprite, 'spr')}<div class="tn">${d.name}</div><div class="tc">+${d.cozy} Cozy</div>${foot}</div>`;
         }
         h += '</div>';
@@ -306,8 +286,8 @@ export class UI {
       pane.innerHTML = h;
       pane.scrollTop = top;
     }
-    setText(pane.querySelector('[data-f="cozy"]'), `Cozy ${g.cozy()}`);
-    setText(pane.querySelector('[data-f="cozym"]'), `All income x${g.cozyMult().toFixed(2)} · decor and lounging cats`);
+    setText(pane.querySelector('[data-f="cozy"]'), String(g.cozy()));
+    setText(pane.querySelector('[data-f="cozym"]'), `income x${g.cozyMult().toFixed(2)}`);
     for (const b of pane.querySelectorAll('[data-act="decor"]')) setDisabled(b, !g.canBuyDecor(b.dataset.item));
   }
 
@@ -316,7 +296,7 @@ export class UI {
     const pane = $('pane-hats');
     const key = `${Object.keys(g.hats).join(',')}|${g.cats.map((c) => `${c.id}:${c.hat || ''}`).join(',')}`;
     if (!this.busy(pane) && this.keyChanged('hats', key)) {
-      let h = '<div class="hint">A cat in a hat cooks faster at its station.</div>';
+      let h = '<div class="hint">A cat in a hat cooks faster at its station.</div><div class="list">';
       for (const hat of HATS) {
         const own = hat.id in g.hats;
         let foot;
@@ -329,12 +309,13 @@ export class UI {
           }
           foot = `<select class="sel" data-wear="${hat.id}" aria-label="Who wears the ${hat.name}">${opts.join('')}</select>`;
         } else {
-          foot = `<button class="btn berry small" data-act="buy-hat" data-hat="${hat.id}">${img('heart')}Buy · ${fmt(hat.hearts)}</button>`;
+          foot = `<button class="btn small" data-act="buy-hat" data-hat="${hat.id}">${img('heart')}${fmt(hat.hearts)}</button>`;
         }
-        h += `<div class="card hat-card${own ? ' owned' : ''}">${img(hat.sprite, 'spr')}
-          <div class="hn">${hat.name}</div><div class="hb">+${pct(hat.bonus)} at its station</div><div>${foot}</div></div>`;
+        const top = `<div class="hn"><span>${hat.name}</span><small class="hb">+${pct(hat.bonus)} at its station</small></div>`;
+        h += `<div class="lrow hat-card${own ? ' owned' : ''}"><div class="pic">${img(hat.sprite, 'spr')}</div>
+          ${own ? `<div class="hc-mid">${top}${foot}</div>` : `<div class="hc-mid">${top}</div>${foot}`}</div>`;
       }
-      pane.innerHTML = h;
+      pane.innerHTML = `${h}</div>`;
     }
     for (const b of pane.querySelectorAll('[data-act="buy-hat"]')) setDisabled(b, !g.canBuyHat(b.dataset.hat));
     for (const sel of pane.querySelectorAll('select[data-wear]')) {
@@ -343,7 +324,7 @@ export class UI {
     }
   }
 
-  // ---------- goal bar ----------
+  // ---------- goal line (under the scene) ----------
   renderGoal(g) {
     const goal = g.goal();
     const icon = goal.kind === 'room' ? ROOMS[goal.room].icon : goal.kind === 'build' ? 'mooncake' : goal.kind === 'festival' ? 'moon' : 'star';
@@ -356,10 +337,12 @@ export class UI {
     toggle($('goal'), 'done', goal.kind === 'done');
   }
 
+  // A quiet dot on a side tab when something there wants a look.
   renderAlerts(g) {
     const tabs = document.querySelectorAll('.side-tab');
     const freeStation = STATIONS.some((s) => g.isBuilt(s.id) && !g.catOn(s.id)) && g.cats.some((c) => !c.station);
     const alerts = {
+      stations: BY_ROOM.some((list, r) => r < g.rooms && r !== this.view && list.some((s) => g.canBuild(s.id))),
       cats: g.canAdopt() || freeStation,
       decor: DECOR.some((d) => g.canBuyDecor(d.id)),
       hats: HATS.some((h) => g.canBuyHat(h.id)) || Object.values(g.hats).some((c) => c === null),
@@ -428,84 +411,54 @@ export class UI {
     return ok;
   }
 
-  // ---------- reactions to game events ----------
+  // ---------- reactions to game events: few, short notices ----------
   handle(events, g) {
     for (const e of events) {
       const name = (id) => CAT_BY_ID[id].name;
       switch (e.type) {
         case 'dish': {
           const now = performance.now();
-          if (now - this.coinT > 260) { this.coinT = now; pulse($('chipCoins'), 'wiggle'); }
+          if (now - this.coinT > 2500) { this.coinT = now; pulse($('chipCoins'), 'wiggle'); }
           break;
         }
         case 'friend':
-          toast(`<b>${name(e.cat)}</b> is now friend level ${e.level}! ♥`, 'face_love', 'pink');
-          diary('face_love', `<b>${name(e.cat)}</b> trusts you more: friend Lv ${e.level}`, g.time);
+          toast(`<b>${name(e.cat)}</b> is now friend level ${e.level} ♥`, 'face_love');
           break;
         case 'upgrade':
-          diary(STATION_BY_ID[e.station].sprite, `${STATION_BY_ID[e.station].name} upgraded to Lv ${e.level}`, g.time, `up-${e.station}`);
+        case 'build':
           this.flashStation(e.station);
           break;
         case 'milestone': {
           const s = STATION_BY_ID[e.station];
-          banner(`${s.name} Lv ${e.level}!`, `Cooks x${e.speed} as fast now`, s.sprite);
-          if (s.room !== this.view) toast(`<b>${s.name}</b> reached Lv ${e.level}: x${e.speed} speed!`, s.sprite, 'gold');
-          diary('star', `<b>${s.name}</b> milestone: x${e.speed} speed`, g.time);
+          banner(`${s.name} Lv ${e.level}`, `cooks x${e.speed} as fast`, s.sprite);
           break;
         }
-        case 'build':
-          diary(STATION_BY_ID[e.station].sprite, `Built the <b>${STATION_BY_ID[e.station].name}</b>`, g.time);
-          this.flashStation(e.station);
-          break;
         case 'adopt': {
           const d = CAT_BY_ID[e.cat];
-          toast(`<b>${d.name}</b> moved in! Loves ${KINDS[d.fav].name.toLowerCase()} dishes.`, 'face_grin', 'green');
-          diary('paws', `<b>${d.name}</b> moved into the tea house`, g.time);
+          toast(`<b>${d.name}</b> moved in!`, 'face_grin');
           break;
         }
-        case 'assign':
-          diary('paws', e.station ? `<b>${name(e.cat)}</b> now works the ${STATION_BY_ID[e.station].name}` : `<b>${name(e.cat)}</b> curls up for a nap`, g.time);
-          break;
         case 'room': {
           const r = ROOMS[e.room];
-          banner(`${r.name} is open!`, esc(r.blurb), r.icon, 'room');
-          toast(`The <b>${r.name}</b> is open! Build its stations.`, r.icon, 'green');
-          diary(r.icon, `Opened the <b>${r.name}</b>`, g.time);
+          banner(`${r.name} is open!`, '', r.icon);
           this.keys.stations = null;
           this.setView(e.room);
           break;
         }
         case 'decor': {
           const d = DECOR_BY_ID[e.item];
-          toast(`<b>${d.name}</b> placed · +${d.cozy} Cozy`, d.sprite, 'lilac');
-          diary(d.sprite, `Placed the <b>${d.name}</b>`, g.time);
+          toast(`<b>${d.name}</b> placed · +${d.cozy} Cozy`, d.sprite);
           this.render(0, true);
           pulse(document.querySelector(`[data-item-tile="${e.item}"]`), 'pop');
           break;
         }
         case 'hat':
-          toast(`You bought the <b>${HAT_BY_ID[e.hat].name}</b>. Pick a cat to wear it!`, HAT_BY_ID[e.hat].sprite, 'gold');
-          diary(HAT_BY_ID[e.hat].sprite, `Bought the <b>${HAT_BY_ID[e.hat].name}</b>`, g.time);
+          toast(`<b>${HAT_BY_ID[e.hat].name}</b> bought. Pick a cat to wear it!`, HAT_BY_ID[e.hat].sprite);
           break;
-        case 'wear':
-          if (e.cat) diary(HAT_BY_ID[e.hat].sprite, `<b>${name(e.cat)}</b> wears the ${HAT_BY_ID[e.hat].name}`, g.time);
-          break;
-        case 'bird':
-          diary('bird', 'A gift bird flies by. Click it, quick!', g.time);
-          break;
-        case 'gift': {
-          if (e.kind === 'coins') toast(`The bird brought <b>${fmt(e.amount)}</b> coins!`, 'coin', 'gold');
-          else if (e.kind === 'hearts') toast(`The bird brought <b>${e.amount}</b> hearts!`, 'heart', 'pink');
-          else { toast('<b>Tea Party!</b> Every station cooks x3 for 30 s.', 'teacup', 'pink'); banner('Tea Party!', `All stations x${RULES.partyMult} for ${RULES.partyTime} s`, 'teacup', 'party'); }
-          diary('gift', `Caught the gift bird: ${e.kind === 'coins' ? `${fmt(e.amount)} coins` : e.kind === 'hearts' ? `${e.amount} hearts` : 'a tea party'}`, g.time);
-          break;
-        }
-        case 'partyEnd':
-          diary('teacup', 'The tea party winds down', g.time);
-          break;
-        case 'festival':
-          toast('<b>The Moon Festival!</b> Thank you for running the tea house.', 'moon', 'lilac');
-          diary('moon', '<b>The Moon Festival</b> lights up the garden', g.time);
+        case 'gift':
+          if (e.kind === 'coins') toast(`The bird brought <b>${fmt(e.amount)}</b> coins`, 'coin');
+          else if (e.kind === 'hearts') toast(`The bird brought <b>${e.amount}</b> hearts`, 'heart');
+          else banner('Tea Party!', `all stations x${RULES.partyMult} for ${RULES.partyTime} s`, 'teacup');
           break;
         default:
       }

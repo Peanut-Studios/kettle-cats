@@ -8,7 +8,7 @@ import { Scene } from './scene.js';
 import { audio } from './audio.js';
 import { Saver } from './save.js';
 import { UI } from './ui.js';
-import { $, toast, diary, initTooltips } from './ui-kit.js';
+import { $, toast, initTooltips } from './ui-kit.js';
 import { openModal, closeModal, modalKind, titleHTML, awayHTML, festivalHTML, settingsHTML } from './ui-modals.js';
 
 const params = new URLSearchParams(location.search);
@@ -48,7 +48,6 @@ function flush() {
 function setGame(g) {
   state.game = g;
   ui.keys = {};
-  $('diary').innerHTML = '';
   ui.setView(0);
 }
 
@@ -62,9 +61,7 @@ function startPlay(offlineSec) {
   }
   saver.start(() => (state.phase === 'play' ? state.game : null));
   saver.save(state.game);
-  if (!$('diary').children.length) {
-    diary('tea', state.game.time > 5 ? 'Welcome back! The kettle is still warm.' : '<b>Mochi</b> puts the kettle on. Click a cat to pet it!', state.game.time);
-  }
+  if (state.game.time < 5) toast('<b>Mochi</b> puts the kettle on. Tap a cat to pet it!', 'tea');
   ui.render(0, true);
 }
 
@@ -177,14 +174,14 @@ const unlock = () => audio.unlock();
 window.addEventListener('pointerdown', unlock, { capture: true });
 window.addEventListener('keydown', unlock, { capture: true });
 
-// ---------- layout: the stage keeps 16:9 and fits the centre column ----------
+// ---------- layout: the scene keeps 16:9 and is as big as the play area allows ----------
 function fit() {
-  const panel = $('stagePanel');
-  if (window.innerWidth <= 1000) { panel.style.width = ''; return; }
-  const mid = document.querySelector('.col-mid');
-  const used = $('rooms').offsetHeight + $('goal').offsetHeight + 90 + 30 + 12; // tabs, goal, diary (min), gaps, padding
-  const w = Math.min(mid.clientWidth - 12, (mid.clientHeight - used) * 16 / 9);
-  panel.style.width = `${Math.max(240, Math.floor(w)) + 12}px`;
+  const play = $('play');
+  const narrow = window.innerWidth <= 1000;
+  const used = $('rooms').offsetHeight + $('goal').offsetHeight + 20; // room pills, goal line, gaps
+  const w = narrow ? play.clientWidth : Math.min(play.clientWidth, (play.clientHeight - used) * 16 / 9);
+  $('playInner').style.width = narrow ? '' : `${Math.max(240, Math.floor(w))}px`;
+  $('side').style.height = narrow ? '' : `${$('playInner').offsetHeight}px`; // the panel lines up with the scene
 }
 
 // ---------- the loop ----------
