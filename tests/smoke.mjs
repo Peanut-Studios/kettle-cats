@@ -1,5 +1,6 @@
-// Browser smoke test: serves the game, lets the playtest bot play a whole game
-// through real clicks, fails on any script error, and saves screenshots.
+// Browser smoke test: serves the game, lets the playtest bot play a whole tea house
+// (up to the Moon Festival) by clicking the real page, fails on any script error,
+// checks saving and the away card, and saves screenshots to build/screens/.
 // Run: node tests/smoke.mjs [dir]   (dir defaults to game/; verify.sh passes build/web)
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -8,9 +9,13 @@ import { serve } from '../tools/serve.mjs';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const dir = process.argv[2] || 'game';
 const OUT = 'build/screens';
+const SAVE_KEY = 'kettle-cats.save.v1';
+const MAX_MS = 6 * 60 * 1000; // wall-clock cap for the bot run
 fs.mkdirSync(OUT, { recursive: true });
+for (const f of fs.readdirSync(OUT)) if (f.startsWith('fail-')) fs.rmSync(`${OUT}/${f}`);
 
 const server = await serve(dir);
+const base = `http://127.0.0.1:${server.address().port}/`;
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = [];
@@ -19,40 +24,167 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 page.on('requestfailed', (r) => errors.push(`request failed: ${r.url()}`));
 const failures = [];
 const check = (ok, what) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); if (!ok) failures.push(what); };
+const shot = (name, opts = {}) => page.screenshot({ path: `${OUT}/${name}.png`, ...opts });
+const ev = (fn, arg) => page.evaluate(fn, arg);
+
+// A fingerprint of everything a click can change: a click that changes nothing missed.
+const sig = () => ev(() => {
+  const g = window.__pw.game;
+  return JSON.stringify([g.coins, g.hearts, g.rooms, g.decor.length, Object.entries(g.hats), g.stats.birds,
+    g.cats.map((c) => [c.id, c.station, c.hat, c.pets]), Object.values(g.stations).map((s) => s.level)]);
+});
+
+async function viewRoom(room) {
+  if ((await ev(() => window.__pw.state.view)) === room) return;
+  await page.click(`[data-act="view"][data-room="${room}"]`, { timeout: 3000 });
+}
+async function openTab(tab) { await page.click(`[data-tab="${tab}"]`, { timeout: 3000 }); }
+async function clickCanvas(p) {
+  if (!p) return false;
+  const box = await page.locator('#scene').boundingBox();
+  await page.mouse.click(box.x + p.x, box.y + p.y);
+  return true;
+}
+
+// Performs one bot action through the page, the way a player would.
+async function perform(a) {
+  const roomOf = (id) => ev((s) => window.__pw.game.stationInfo(s).def.room, id);
+  switch (a.type) {
+    case 'pet': {
+      const st = await ev((id) => window.__pw.game.cat(id).station, a.cat);
+      if (st) await viewRoom(await roomOf(st));
+      return clickCanvas(await ev((id) => window.__pw.catPoint(id), a.cat));
+    }
+    case 'bird': return clickCanvas(await ev(() => window.__pw.birdPoint()));
+    case 'room': await page.click(`[data-act="room"][data-room="${a.room}"]`, { timeout: 3000 }); return true;
+    case 'build': await viewRoom(await roomOf(a.station)); await page.click(`[data-act="build"][data-station="${a.station}"]`, { timeout: 3000 }); return true;
+    case 'upgrade':
+      await viewRoom(await roomOf(a.station));
+      await page.click(`[data-act="mult"][data-mult="${a.n}"]`, { timeout: 3000 });
+      await page.click(`[data-act="upgrade"][data-station="${a.station}"]`, { timeout: 3000 });
+      return true;
+    case 'adopt': await openTab('cats'); await page.click('[data-act="adopt"]', { timeout: 3000 }); return true;
+    case 'assign': await openTab('cats'); await page.selectOption(`select[data-assign="${a.cat}"]`, a.station || '', { timeout: 3000 }); return true;
+    case 'decor': await openTab('decor'); await page.click(`[data-act="decor"][data-item="${a.item}"]`, { timeout: 3000 }); return true;
+    case 'buyHat': await openTab('hats'); await page.click(`[data-act="buy-hat"][data-hat="${a.hat}"]`, { timeout: 3000 }); return true;
+    case 'wear': await openTab('hats'); await page.selectOption(`select[data-wear="${a.hat}"]`, a.cat || '', { timeout: 3000 }); return true;
+    default: return false;
+  }
+}
 
 try {
-  await page.goto(`http://127.0.0.1:${server.address().port}/?seed=4242`);
-  await page.waitForSelector('body[data-ready="1"]', { timeout: 15000 });
-  await page.waitForTimeout(400);
-  await page.screenshot({ path: `${OUT}/1-title.png` });
-  await page.evaluate(async () => { const m = await import('./js/bot.js'); window.__bot = new m.Bot(); });
+  // ---------- title and the bot run ----------
+  await page.goto(`${base}?manual&fresh&seed=4242`);
+  await page.waitForSelector('body[data-ready="1"]', { timeout: 20000 });
+  await page.waitForTimeout(600);
+  await shot('1-title');
+  check(await page.isVisible('#modal.on [data-act="start"]'), 'the title card offers to start');
   await page.click('[data-act="start"]');
-  // SAMPLE: the bot watches the game state and clicks the real lane buttons.
-  // After STOP_AT smacks it stops playing, so the game always reaches game over
-  // (a fast CI machine can otherwise keep the bot alive for minutes).
-  const STOP_AT = 15;
-  let shot = false;
-  for (let i = 0; i < 4000; i++) {
-    const s = await page.evaluate(() => ({ phase: window.__pw.state.phase, score: window.__pw.state.game.score }));
-    if (s.phase !== 'play') break;
-    const act = s.score < STOP_AT ? await page.evaluate(() => window.__bot.decide(window.__pw.state.game, 0.05)) : null;
-    if (act) await page.click(`[data-lane="${act.lane}"]`);
-    if (!shot && s.score >= 5) { await page.screenshot({ path: `${OUT}/2-play.png` }); shot = true; }
-    await page.waitForTimeout(30);
+  await ev(async () => { const m = await import('./js/bot.js'); window.__bot = new m.Bot({ seed: 1 }); });
+
+  const t0 = Date.now();
+  const done = {};
+  const opened = {};
+  const kinds = {};
+  let acts = 0; let missed = 0; let loops = 0; let errs = 0;
+  const roomShots = { 1: '3-bakery', 2: '4-river', 3: '5-garden' };
+  let gt = 0;
+  for (;;) {
+    loops++;
+    // Small steps early (the bot pets and reacts), bigger ones later so CI finishes in a few minutes.
+    const s = await ev((sec) => { window.__pw.advance(sec); const g = window.__pw.game; return { t: g.time, rooms: g.rooms, festival: g.festival }; }, Math.min(60, Math.max(5, gt / 40)));
+    gt = s.t;
+    if (s.festival || Date.now() - t0 > MAX_MS || loops > 2000) break;
+    for (let k = 0; k < 12; k++) {
+      const a = await ev(() => (window.__pw.game.festival ? null : window.__bot.decide(window.__pw.game)));
+      if (!a) break;
+      const before = await sig();
+      let ok = false;
+      try { ok = await perform(a); } catch (e) { errs++; if (errs <= 2) await shot(`fail-${errs}`); if (errs <= 5) console.log(`  could not ${JSON.stringify(a)}: ${String(e).split('\n').slice(0, 6).join(' / ')}`); }
+      acts++;
+      if (ok && (await sig()) !== before) { kinds[a.type] = (kinds[a.type] || 0) + 1; continue; }
+      missed++;
+      break; // let time pass before asking again
+    }
+    if (!done.early && s.t >= 150) { done.early = true; await viewRoom(0); await shot('2-early'); }
+    for (const r of [1, 2, 3]) {
+      if (s.rooms > r && opened[r] === undefined) opened[r] = s.t;
+      if (opened[r] !== undefined && !done[r] && s.t >= opened[r] + 300) {
+        done[r] = true;
+        await viewRoom(r);
+        await page.waitForTimeout(250);
+        await shot(roomShots[r]);
+      }
+    }
   }
-  await page.waitForSelector('#modal.on [data-act="start"]', { timeout: 10000 }).catch(() => {});
-  await page.waitForTimeout(300);
-  await page.screenshot({ path: `${OUT}/3-over.png` });
-  const score = await page.evaluate(() => window.__pw.state.game.score);
-  console.log(`smoke: score ${score}`);
-  check((await page.evaluate(() => window.__pw.state.phase)) === 'over', 'the bot plays a whole game by clicking the real page');
-  check(score >= 5, 'the bot scores in the browser');
-  check(await page.isVisible('#modal.on [data-act="start"]'), 'the game over screen offers a new game');
+  const g = await ev(() => { const x = window.__pw.game; return { time: x.time, coins: x.coins, rooms: x.rooms, cats: x.cats.length, festival: x.festival, lifetime: x.lifetimeCoins, pets: x.stats.pets, birds: x.stats.birds }; });
+  console.log(`smoke: ${loops} loops in ${((Date.now() - t0) / 1000).toFixed(0)} s, game time ${(g.time / 60).toFixed(1)} min, rooms ${g.rooms}, cats ${g.cats}, pets ${g.pets}, birds ${g.birds}, lifetime coins ${g.lifetime.toExponential(2)}`);
+  console.log(`smoke: ${acts} bot actions, ${missed} missed, by kind ${JSON.stringify(kinds)}`);
+  for (const r of [1, 2, 3]) if (!done[r] && g.rooms > r) { await viewRoom(r); await shot(roomShots[r]); }
+
+  check(g.festival, 'the bot reaches the Moon Festival by clicking the real page');
+  await page.waitForTimeout(500);
+  check(await page.isVisible('#modal.on.festival'), 'the Moon Festival card shows');
+  await shot('9-festival');
+  check(acts > 0 && missed / acts < 0.15, `bot clicks land (${missed}/${acts} missed)`);
+  for (const k of ['pet', 'upgrade', 'build', 'adopt', 'room', 'decor', 'buyHat']) check((kinds[k] || 0) > 0, `the bot did "${k}" through the page`);
+
+  // ---------- the side tabs ----------
+  await page.click('#modal.on [data-act="close"]');
+  await viewRoom(3);
+  for (const [tab, name] of [['cats', '6-cats-tab'], ['decor', '7-decor-tab'], ['hats', '8-hats-tab']]) {
+    await openTab(tab);
+    await page.waitForTimeout(200);
+    await shot(name);
+  }
+  const fits = await ev(() => document.documentElement.scrollHeight <= window.innerHeight + 1 && document.documentElement.scrollWidth <= window.innerWidth + 1);
+  check(fits, 'the page fits 1280x720 without scrolling');
+  const text = await ev(() => document.title + document.body.innerText);
+  check(!/slime/i.test(text), 'no template text left in the page');
+
+  // ---------- saving: reload after 3 hours away ----------
+  await ev(() => window.__pw.save());
+  const before = await ev(() => { const x = window.__pw.game; return { coins: x.coins, levels: Object.values(x.stations).map((s) => s.level).join(','), cats: x.cats.length, rooms: x.rooms }; });
+  await page.goto(`${base}assets/fonts/OFL-Baloo2.txt`); // leave the game (same origin) and turn the clock back 3 hours
+  await ev(async (key) => {
+    const shift = (txt) => { const r = JSON.parse(txt); r.savedAt -= 3 * 3600 * 1000; return JSON.stringify(r); };
+    const ls = localStorage.getItem(key);
+    if (ls) localStorage.setItem(key, shift(ls));
+    await new Promise((resolve, reject) => {
+      const req = indexedDB.open('kettle-cats', 1);
+      req.onerror = () => reject(req.error);
+      req.onsuccess = () => {
+        const tx = req.result.transaction('saves', 'readwrite');
+        const st = tx.objectStore('saves');
+        const get = st.get(key);
+        get.onsuccess = () => { if (get.result) st.put(shift(get.result), key); };
+        tx.oncomplete = () => { req.result.close(); resolve(); };
+        tx.onerror = () => reject(tx.error);
+      };
+    });
+  }, SAVE_KEY);
+  await page.goto(`${base}?manual`);
+  await page.waitForSelector('body[data-ready="1"]', { timeout: 20000 });
+  check(await page.isVisible('#modal.on [data-act="new"]'), 'the title offers Continue and New tea house for a saved game');
+  await page.click('[data-act="start"]');
+  await page.waitForSelector('#modal.on.away', { timeout: 5000 }).catch(() => {});
+  await page.waitForTimeout(500);
+  check(await page.isVisible('#modal.on.away'), 'the away card shows after 3 hours away');
+  await shot('10-away');
+  const after = await ev(() => { const x = window.__pw.game; return { coins: x.coins, levels: Object.values(x.stations).map((s) => s.level).join(','), cats: x.cats.length, rooms: x.rooms }; });
+  check(after.levels === before.levels && after.cats === before.cats && after.rooms === before.rooms && after.coins > before.coins,
+    `progress survives a reload and earns while away (coins ${before.coins.toExponential(2)} -> ${after.coins.toExponential(2)})`);
+
+  // ---------- a narrow window ----------
+  await page.click('#modal.on [data-act="close"]');
+  await page.setViewportSize({ width: 900, height: 700 });
+  await page.waitForTimeout(400);
+  await shot('11-narrow', { fullPage: true });
 } catch (e) {
   failures.push(String(e));
   console.log(`FAIL ${e}`);
 }
-check(errors.length === 0, `no script errors${errors.length ? `: ${errors.join(' | ')}` : ''}`);
+check(errors.length === 0, `no script errors${errors.length ? `: ${errors.slice(0, 5).join(' | ')}` : ''}`);
 await browser.close();
 server.close();
 if (failures.length) { console.log('SMOKE FAIL'); process.exit(1); }

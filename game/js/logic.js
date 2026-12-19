@@ -16,7 +16,8 @@ function rngNext(g) {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
-export function upgradeBase(s) { return s.cost > 0 ? s.cost : 5; }
+// Upgrade costs start from the build cost (or `upBase` when set, e.g. the free first station).
+export function upgradeBase(s) { return s.upBase || (s.cost > 0 ? s.cost : 5); }
 
 // Coins for k levels starting at level L (level 0 -> 1 is the build).
 export function levelsCost(s, L, k) {
@@ -104,7 +105,8 @@ export class Game {
     if (!cat) return 0;
     const def = CAT_BY_ID[cat.id];
     let m = 1;
-    if (def.fav === STATION_BY_ID[stationId].kind) m *= RULES.favMult;
+    const st = STATION_BY_ID[stationId];
+    if (st && def.fav === st.kind) m *= RULES.favMult;
     m *= 1 + RULES.friendPerLevel * friendLevel(cat.pets);
     if (cat.hat) m *= 1 + HAT_BY_ID[cat.hat].bonus;
     return m;
@@ -133,6 +135,12 @@ export class Game {
     };
   }
 
+  // Coins/s of a station at a level with a x1 cat, no boosts (cozy included). Used to rank stations.
+  stationBase(id, level = this.stations[id].level) {
+    const def = STATION_BY_ID[id];
+    return def.value * level * 2 ** milestonesReached(level) / def.time * this.cozyMult();
+  }
+
   rate(boosts = true) {
     let r = 0;
     for (const s of STATIONS) r += this.stationInfo(s.id, boosts).rate;
@@ -141,7 +149,7 @@ export class Game {
 
   // ---------- time ----------
   step(dt) {
-    if (dt <= 0) return;
+    if (!(dt > 0)) return; // also ignores NaN
     // Long steps (fast-forward) are cut into 1 s pieces so boosts end on time.
     while (dt > 1) { this.stepOnce(1); dt -= 1; }
     this.stepOnce(dt);
@@ -213,6 +221,7 @@ export class Game {
 
   upgradeCost(id, n = 1) {
     const def = STATION_BY_ID[id];
+    if (!def) return { n: 0, cost: Infinity };
     const L = this.stations[id].level;
     if (L === 0) return { n: 0, cost: Infinity };
     if (n === 'max') {
@@ -221,16 +230,17 @@ export class Game {
       k = Math.max(1, k);
       return { n: k, cost: levelsCost(def, L, k) };
     }
+    n = Math.max(1, Math.floor(Number(n)) || 1);
     return { n, cost: levelsCost(def, L, n) };
   }
 
   canUpgrade(id, n = 1) {
-    if (!this.isBuilt(id)) return false;
+    if (!STATION_BY_ID[id] || !this.isBuilt(id)) return false;
     return this.upgradeCost(id, n).cost <= this.coins;
   }
 
   upgrade(id, n = 1) {
-    if (!this.isBuilt(id)) return false;
+    if (!STATION_BY_ID[id] || !this.isBuilt(id)) return false;
     const { n: k, cost } = this.upgradeCost(id, n);
     if (cost > this.coins) return false;
     const st = this.stations[id];
@@ -244,16 +254,22 @@ export class Game {
     return true;
   }
 
-  buildCost(id) { return STATION_BY_ID[id].cost; }
+  buildCost(id) { return STATION_BY_ID[id] ? STATION_BY_ID[id].cost : Infinity; }
   canBuild(id) {
     const def = STATION_BY_ID[id];
-    return this.roomOpen(def.room) && !this.isBuilt(id) && this.coins >= def.cost;
+    return !!def && this.roomOpen(def.room) && !this.isBuilt(id) && this.coins >= def.cost;
   }
 
   build(id) {
     if (!this.canBuild(id)) return false;
     const def = STATION_BY_ID[id];
     this.coins -= def.cost;
+    this.place(id);
+    return true;
+  }
+
+  // A new station starts at level 1, and a lounging cat walks over (one that loves its dish first).
+  place(id) {
     this.stations[id].level = 1;
     this.stations[id].prog = 0;
     this.emit({ type: 'build', station: id });
@@ -263,7 +279,6 @@ export class Game {
       idle.sort((a, b) => this.catMult(b, id) - this.catMult(a, id));
       this.assign(idle[0].id, id);
     }
-    return true;
   }
 
   adoptCost() { return RULES.adoptBase * RULES.adoptGrowth ** (this.cats.length - 1); }
@@ -276,10 +291,11 @@ export class Game {
     const id = this.door.shift();
     const cat = this.addCat(id);
     this.emit({ type: 'adopt', cat: id });
-    // Straight to the best free station, if any.
+    // Straight to the free station where it earns most, if any.
     const free = STATIONS.filter((s) => this.isBuilt(s.id) && !this.catOn(s.id));
     if (free.length) {
-      free.sort((a, b) => this.catMult(cat, b.id) * b.value / b.time - this.catMult(cat, a.id) * a.value / a.time);
+      const earn = (s) => this.catMult(cat, s.id) * this.stationBase(s.id);
+      free.sort((a, b) => earn(b) - earn(a));
       this.assign(id, free[0].id);
     }
     return true;
@@ -289,7 +305,8 @@ export class Game {
   assign(catId, stationId) {
     const cat = this.cat(catId);
     if (!cat) return false;
-    if (stationId && !this.isBuilt(stationId)) return false;
+    stationId = stationId || null;
+    if (stationId && (!STATION_BY_ID[stationId] || !this.isBuilt(stationId))) return false;
     if (cat.station === stationId) return false;
     const other = stationId ? this.catOn(stationId) : null;
     const from = cat.station;
@@ -307,6 +324,8 @@ export class Game {
     this.coins -= ROOMS[i].cost;
     this.rooms++;
     this.emit({ type: 'room', room: i });
+    // A room comes with its first station (cost 0) already built.
+    for (const s of STATIONS) if (s.room === i && s.cost === 0 && !this.isBuilt(s.id)) this.place(s.id);
     return true;
   }
 
@@ -337,12 +356,14 @@ export class Game {
   // Put an owned hat on a cat (catId null takes it off). A cat wears one hat.
   wearHat(hatId, catId) {
     if (!(hatId in this.hats)) return false;
+    catId = catId || null;
+    if (catId && !this.cat(catId)) return false;
+    if (this.hats[hatId] === catId) return false;
     const prev = this.hats[hatId];
     if (prev) { const p = this.cat(prev); if (p) p.hat = null; }
     this.hats[hatId] = null;
     if (catId) {
       const cat = this.cat(catId);
-      if (!cat) return false;
       if (cat.hat) this.hats[cat.hat] = null;
       cat.hat = hatId;
       this.hats[hatId] = catId;
@@ -400,7 +421,7 @@ export class Game {
   // ---------- offline ----------
   // Earnings for time away (seconds). Applies them and returns a summary.
   applyOffline(sec) {
-    const s = Math.min(Math.max(0, sec), RULES.offlineCap);
+    const s = Math.min(Math.max(0, Number(sec) || 0), RULES.offlineCap);
     const coins = this.rate(false) * s * RULES.offlineRate;
     const hearts = Math.floor(this.cats.length * s / RULES.purrHeartEvery * RULES.offlineRate);
     this.earn(coins);
@@ -414,9 +435,12 @@ export class Game {
     return {
       v: SAVE_VERSION, seed: this.seed, rs: this.rs, time: this.time,
       coins: this.coins, hearts: this.hearts, lifetimeCoins: this.lifetimeCoins, lifetimeHearts: this.lifetimeHearts,
-      rooms: this.rooms, stations: this.stations, cats: this.cats, door: this.door,
-      decor: this.decor, hats: this.hats, bird: { next: this.bird.next }, party: this.party,
-      festival: this.festival, festivalTime: this.festivalTime, stats: this.stats,
+      rooms: this.rooms,
+      stations: Object.fromEntries(Object.entries(this.stations).map(([id, st]) => [id, { level: st.level, prog: st.prog }])),
+      cats: this.cats.map((c) => ({ id: c.id, station: c.station, pets: c.pets, hat: c.hat, purr: c.purr, cd: c.cd, purrT: c.purrT })),
+      door: this.door.slice(), decor: this.decor.slice(), hats: { ...this.hats },
+      bird: { next: this.bird.next, active: this.bird.active ? { ...this.bird.active } : null },
+      party: this.party, festival: this.festival, festivalTime: this.festivalTime, stats: { ...this.stats },
     };
   }
 
@@ -431,16 +455,21 @@ export class Game {
     g.hearts = num(o.hearts, 0);
     g.lifetimeCoins = num(o.lifetimeCoins, g.coins);
     g.lifetimeHearts = num(o.lifetimeHearts, g.hearts);
-    g.rooms = Math.min(ROOMS.length, Math.max(1, num(o.rooms, 1)));
+    g.rooms = Math.min(ROOMS.length, Math.max(1, Math.floor(num(o.rooms, 1))));
     for (const s of STATIONS) {
       const st = o.stations && o.stations[s.id];
       if (st) g.stations[s.id] = { level: Math.max(0, Math.floor(num(st.level, 0))), prog: Math.min(0.999, Math.max(0, num(st.prog, 0))) };
     }
-    if (Array.isArray(o.cats) && o.cats.length) {
-      g.cats = o.cats.filter((c) => c && CAT_BY_ID[c.id]).map((c) => ({
-        id: c.id, station: c.station && STATION_BY_ID[c.station] ? c.station : null, pets: num(c.pets, 0),
-        hat: c.hat && HAT_BY_ID[c.hat] ? c.hat : null, purr: num(c.purr, 0), cd: 0, purrT: num(c.purrT, RULES.purrHeartEvery),
+    for (const s of STATIONS) if (s.cost === 0 && s.room < g.rooms && !g.isBuilt(s.id)) g.stations[s.id].level = 1;
+    if (Array.isArray(o.cats)) {
+      const ids = new Set();
+      const cats = o.cats.filter((c) => c && CAT_BY_ID[c.id] && !ids.has(c.id) && ids.add(c.id)).map((c) => ({
+        id: c.id, station: c.station && STATION_BY_ID[c.station] ? c.station : null, pets: Math.max(0, Math.floor(num(c.pets, 0))),
+        hat: c.hat && HAT_BY_ID[c.hat] ? c.hat : null,
+        purr: Math.min(RULES.purrTime, Math.max(0, num(c.purr, 0))), cd: Math.min(RULES.petCooldown, Math.max(0, num(c.cd, 0))),
+        purrT: Math.min(RULES.purrHeartEvery, Math.max(0, num(c.purrT, RULES.purrHeartEvery))),
       }));
+      if (cats.length) g.cats = cats;
     }
     const have = new Set(g.cats.map((c) => c.id));
     g.door = Array.isArray(o.door) ? o.door.filter((id) => CAT_BY_ID[id] && !have.has(id)) : g.door.filter((id) => !have.has(id));
@@ -448,15 +477,20 @@ export class Game {
     g.decor = Array.isArray(o.decor) ? o.decor.filter((id) => DECOR_BY_ID[id]) : [];
     g.hats = {};
     if (o.hats && typeof o.hats === 'object') for (const [h, c] of Object.entries(o.hats)) if (HAT_BY_ID[h]) g.hats[h] = c && have.has(c) ? c : null;
+    // A hat and its wearer must agree both ways.
     for (const c of g.cats) if (c.hat && g.hats[c.hat] !== c.id) c.hat = null;
+    for (const h of Object.keys(g.hats)) if (g.hats[h] && g.cat(g.hats[h]).hat !== h) g.hats[h] = null;
     // One cat per station.
     const seen = new Set();
     for (const c of g.cats) { if (c.station && (seen.has(c.station) || !g.isBuilt(c.station))) c.station = null; if (c.station) seen.add(c.station); }
-    g.bird = { next: Math.max(5, num(o.bird && o.bird.next, g.birdDelay())), active: null };
-    g.party = num(o.party, 0);
+    const a = o.bird && o.bird.active;
+    const active = a && Number.isFinite(a.ttl) && a.ttl > 0
+      ? { ttl: Math.min(RULES.birdStay, a.ttl), dir: a.dir === -1 ? -1 : 1, y: Math.min(1, Math.max(0, num(a.y, 0.5))) } : null;
+    g.bird = { next: active ? num(o.bird.next, 0) : Math.max(1, num(o.bird && o.bird.next, RULES.birdMin)), active };
+    g.party = Math.min(RULES.partyTime, Math.max(0, num(o.party, 0)));
     g.festival = !!o.festival;
     g.festivalTime = num(o.festivalTime, 0);
-    g.stats = { ...g.stats, ...(o.stats || {}) };
+    if (o.stats && typeof o.stats === 'object') for (const k of Object.keys(g.stats)) g.stats[k] = num(o.stats[k], g.stats[k]);
     g.events = [];
     return g;
   }

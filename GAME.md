@@ -3,17 +3,17 @@
 - **Title:** Kettle Cats
 - **One-line pitch:** A cozy idle tea house run by sleepy cats. Adopt cats, give each one a station, pet them, decorate, and let the kettle sing while you are away.
 - **Inspiration (z, 2026-12-18):** "like Cats & Soup, a relaxing cozy cat idle game". Original cats, rooms and art; nothing copied. Clearly different from "Unwind the World" (cats unravelling a yarn planet): this is an indoor tea house, side-view diorama, stations and decor.
-- **Core mechanic (the one verb):** pet a cat. Every cat works a station on its own; petting it makes it purr (its station works 2x for a while), earns a heart and grows your friendship. Everything else is spending.
+- **Core mechanic (the one verb):** pet a cat. Every cat works a station on its own; petting it makes it purr (its station works 2x for 10 s, then the cat naps for a bit), earns a heart and grows your friendship. Everything else is spending.
 - **Loop (1 to 3 minutes):** watch the cats cook and coins pop, pet the cats, upgrade a station, adopt the cat at the door and give it a station, buy a piece of decor with hearts, catch the gift bird when it flies by. Every few minutes a station milestone, a new cat or a new room changes the picture.
 - **Progression:** 4 rooms, 3 stations each, opened with coins:
   1. Kitchen Nook (tea, bread, pancakes)
   2. Bakery Window (croissants, pie, cupcakes)
   3. Riverside Deck (grilled fish, dumplings, noodles)
   4. Moon Garden (dango, shortcake, mooncakes)
-  Stations level up with coins (cost x1.15 a level); levels 10, 25, 50, 100, 150 and 200 double that station's speed. A station only works with a cat on it.
+  Opening a room builds its first station for free. Stations level up with coins (cost x1.15 a level); levels 10, 25, 50, 100, 150 and 200 double that station's speed. A station only works with a cat on it.
 - **Cats:** 16 cats in the pool, each with a name, a coat and a favourite dish kind (brew, bake, sweet, savory). On a station of its favourite kind a cat works 1.5x. Friendship (from petting) gives +10% per level at the cat's station. Cats beyond the stations lounge on the decor and add Cozy. Adoption cost grows with each cat; the next cat waits at the door.
 - **Hearts and decor:** hearts come from petting, the gift bird and slow purring (every cat makes a heart now and then on its own). Each room has 4 decor pieces bought with hearts; each adds Cozy, and Cozy multiplies all income (+4% per point). Hats (ribbon, sun hat, top hat, crown) are bought with hearts and worn by a cat for +25% to +100% at its station.
-- **Gift bird:** every 70 to 140 s a bird flies across the room with a gift. Catch it (click) for coins (about 2 minutes of income), hearts, or a Tea Party (all stations 3x for 30 s).
+- **Gift bird:** every 70 to 140 s a bird flies across the room with a gift. Catch it (click) for coins (about 40 s of income), hearts (most often), or a Tea Party (all stations 3x for 30 s).
 - **Win / score:** the goal is the **Moon Festival**: open all 4 rooms and build the mooncake station to level 25. Then a festival screen thanks you with your play time and lifetime coins, and the tea house keeps going (endless). Score = lifetime coins.
 - **Idle:** everything runs on its own. Offline progress: 60% of the current rate for up to 12 hours, plus purr hearts, shown in a "while you were away" card. Autosave every 5 s and on leaving the page, to localStorage with an IndexedDB backup, a "saved" indicator, and a save code to copy or paste.
 - **Controls:** mouse or tap. Click a cat to pet it, click the bird to catch it. Panels: click Upgrade (x1, x10, max), Adopt, a decor piece, a hat. Room tabs above the scene. Keys: 1-4 view a room, M mutes.

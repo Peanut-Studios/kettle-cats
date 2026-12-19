@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Kettle Cats scene preview</title>
+<style>
+@font-face { font-family: 'Baloo 2'; src: url('../game/assets/fonts/Baloo2.ttf'); font-weight: 400 800; }
+html, body { margin: 0; background: #2b2320; }
+canvas { display: block; }
+</style></head>
+<body><canvas id="scene"></canvas>
+<script type="module">
+// Scene preview (scene owner's tool): window.setup(scenario) builds a Game in a given state and
+// draws it. Used by tools/scene_preview.mjs to screenshot every room. Not part of the web build.
+import { Game } from '../game/js/logic.js';
+import { STATIONS, DECOR, HATS, ROOMS } from '../game/js/data.js';
+import { loadSprites } from '../game/js/sprites.js';
+import { Scene } from '../game/js/scene.js';
+
+const q = new URLSearchParams(location.search);
+const cw = Number(q.get('w') || 1280), ch = Number(q.get('h') || 720);
+const canvas = document.getElementById('scene');
+canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px';
+await document.fonts.load('800 16px "Baloo 2"');
+const sprites = await loadSprites();
+const scene = new Scene(canvas, sprites);
+scene.resize(cw, ch);
+window.scene = scene;
+
+function make(o) {
+  const g = new Game(o.seed || 7);
+  g.coins = 1e30; g.hearts = 1e6;
+  for (let r = 1; r < (o.rooms || 1); r++) { g.coins = 1e30; g.unlockRoom(r); }
+  for (const id of o.build || []) g.build(id);
+  for (let k = 0; k < (o.adopt || 0); k++) g.adopt();
+  for (const id of o.decor || []) g.buyDecor(id);
+  (o.hats || []).forEach(([hat, cat]) => { g.buyHat(hat); g.wearHat(hat, cat === '*' ? g.cats[0].id : cat); });
+  g.drain();
+  return g;
+}
+
+window.setup = async (o) => {
+  const g = make(o);
+  window.game = g;
+  scene.setView(o.view || 0);
+  const fps = 60;
+  let frames = Math.round((o.warm ?? 2.5) * fps);
+  for (let i = 0; i < frames; i++) {
+    g.bird.next = 1e9;
+    g.step(1 / fps);
+    if (o.time != null) g.time = o.time;
+    if (i === frames - 40) {
+      for (const id of o.pet || []) g.pet(id === '*' ? g.cats[0].id : id);
+      if (o.party) g.party = 20;
+      if (o.festival) g.festival = true;
+      for (const id of o.buyLate || []) g.buyDecor(id);
+    }
+    if (o.bird != null) g.bird.active = { ttl: 9 * (1 - o.bird), dir: o.birdDir || 1, y: 0.25 };
+    scene.handle(g.drain(), g);
+    scene.update(1 / fps, g);
+  }
+  scene.draw(g);
+  const cats = g.cats.map((c) => ({ id: c.id, station: c.station, p: scene.catPoint(c.id, g) }));
+  return { cats, bird: scene.birdPoint(g), rooms: g.rooms };
+};
+window.coats = () => {
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#f6d9b8'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const ids = Object.keys(sprites.coat);
+  ids.forEach((id, i) => {
+    const x = (i % 5) * 250, y = Math.floor(i / 5) * 340;
+    ctx.drawImage(sprites.coat[id], x, y, 240, 240);
+    ctx.drawImage(sprites.loaf[id], x, y + 150, 160, 160);
+    ctx.fillStyle = '#000'; ctx.font = '20px sans-serif'; ctx.fillText(id, x + 10, y + 330);
+  });
+};
+// Every event the scene reacts to, fired while the room is on view (checks for script errors
+// and shows the effects mid-flight).
+window.events = async () => {
+  const g = make({ build: ['bread'], adopt: 3, hats: [] });
+  window.game = g;
+  scene.setView(0);
+  const fps = 60, steps = (n, f) => { for (let i = 0; i < n; i++) { g.bird.next = 1e9; g.step(1 / fps); f && f(i); scene.handle(g.drain(), g); scene.update(1 / fps, g); scene.draw(g); } };
+  steps(60);
+  g.pet(g.cats[0].id); g.pet(g.cats[1].id);
+  g.upgrade('tea', 10); g.build('pancakes'); g.adopt();
+  g.assign(g.cats[3].id, null); g.assign(g.cats[2].id, 'tea');
+  g.buyHat('ribbon'); g.wearHat('ribbon', g.cats[1].id);
+  steps(20);
+  g.buyDecor('plant'); g.buyDecor('clock');
+  g.bird.active = { ttl: 4, dir: -1, y: 0.4 };
+  steps(10);
+  const got = g.catchBird();
+  steps(6);
+  g.festival = true; g.emit({ type: 'festival' });
+  g.coins = 1e30; g.unlockRoom(1);
+  steps(10);
+  return got;
+};
+window.ready = true;
+</script></body></html>

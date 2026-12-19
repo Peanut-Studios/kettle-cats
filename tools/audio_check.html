@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Kettle Cats audio check</title>
+<style>body{font:16px sans-serif;background:#fbefe0;color:#4a3428;padding:20px}button{font-size:16px;margin:4px;padding:6px 12px}</style>
+</head><body>
+<!-- Used by tools/audio_check.mjs. Open it with `npm run dev`-style serving of the repo root to listen too. -->
+<h1>Kettle Cats sounds</h1>
+<button id="unlock">Unlock</button> <button id="music">Music on/off</button> <span id="state"></span>
+<div id="list"></div>
+<script>
+// Record every source start on a real-time context: when it was asked for vs the clock.
+window.__starts = [];
+for (const P of [AudioScheduledSourceNode.prototype, AudioBufferSourceNode.prototype]) {
+  const orig = P.start;
+  P.start = function (when = 0, ...rest) {
+    if (this.context instanceof AudioContext) window.__starts.push({ when, now: this.context.currentTime });
+    return orig.call(this, when, ...rest);
+  };
+}
+</script>
+<script type="module">
+import { audio, SOUND_NAMES, renderOffline } from '../game/js/audio.js';
+window.audio = audio; window.SOUND_NAMES = SOUND_NAMES;
+const db = (x) => 20 * Math.log10(Math.max(x, 1e-9));
+// Peak, RMS over the audible part, and the loudest 100 ms window (short-term loudness).
+window.measure = async (name, opts) => {
+  const buf = await renderOffline(name, opts);
+  const L = buf.getChannelData(0); const R = buf.getChannelData(1); const n = L.length;
+  let peak = 0; let first = -1; let last = -1;
+  for (let i = 0; i < n; i++) { const a = Math.max(Math.abs(L[i]), Math.abs(R[i])); if (a > peak) peak = a; if (a > 0.003) { if (first < 0) first = i; last = i; } }
+  let sum = 0; for (let i = Math.max(0, first); i <= last; i++) sum += (L[i] * L[i] + R[i] * R[i]) / 2;
+  const win = Math.floor(buf.sampleRate * 0.1); let best = 0; let acc = 0;
+  for (let i = 0; i < n; i++) { acc += (L[i] * L[i] + R[i] * R[i]) / 2; if (i >= win) acc -= (L[i - win] * L[i - win] + R[i - win] * R[i - win]) / 2; if (i >= win - 1) best = Math.max(best, acc / win); }
+  return { name, peak: db(peak), rms: db(Math.sqrt(sum / Math.max(1, last - first + 1))), st: db(Math.sqrt(best)), dur: (last - first) / buf.sampleRate };
+};
+const list = document.getElementById('list');
+for (const n of SOUND_NAMES) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => audio.play(n); list.append(b); }
+document.getElementById('unlock').onclick = () => { audio.unlock(); document.getElementById('state').textContent = audio.ctx.state; };
+document.getElementById('music').onclick = () => audio.music();
+document.body.dataset.ready = '1';
+</script></body></html>
