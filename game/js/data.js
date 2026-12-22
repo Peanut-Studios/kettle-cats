@@ -52,33 +52,33 @@ export const ROOMS = [
 // A station with cost 0 comes built with its room (the tea kettle is there from the start).
 // Each station's level 1 is about a fifth to a third of the income when it arrives (a jump).
 export const STATIONS = [
-  { id: 'tea', room: 0, name: 'Kettle Tea', dish: 'Pot of tea', sprite: 'tea', kind: 'brew', time: 3, value: 1, cost: 0, upBase: 10 },
-  { id: 'bread', room: 0, name: 'Loaf Oven', dish: 'Fresh loaf', sprite: 'bread', kind: 'bake', time: 5, value: 8, cost: 30 },
-  { id: 'pancakes', room: 0, name: 'Pancake Griddle', dish: 'Pancake stack', sprite: 'pancakes', kind: 'sweet', time: 7, value: 900, cost: 4500 },
-  { id: 'croissant', room: 1, name: 'Croissant Rack', dish: 'Croissant', sprite: 'croissant', kind: 'bake', time: 9, value: 6.5e4, cost: 0, upBase: 1e6 },
-  { id: 'pie', room: 1, name: 'Pie Shelf', dish: 'Berry pie', sprite: 'pie', kind: 'bake', time: 11, value: 1.1e6, cost: 2.7e7 },
-  { id: 'cupcake', room: 1, name: 'Cupcake Corner', dish: 'Cupcake', sprite: 'cupcake', kind: 'sweet', time: 13, value: 6.5e7, cost: 2e9 },
-  { id: 'fish', room: 2, name: 'Fish Grill', dish: 'Grilled fish', sprite: 'fish', kind: 'savory', time: 15, value: 1.1e10, cost: 0, upBase: 1.6e11 },
-  { id: 'dumpling', room: 2, name: 'Dumpling Steamer', dish: 'Dumplings', sprite: 'dumpling', kind: 'savory', time: 18, value: 1.1e12, cost: 4e13 },
-  { id: 'noodles', room: 2, name: 'Noodle Pot', dish: 'Noodle bowl', sprite: 'noodles', kind: 'savory', time: 21, value: 5e13, cost: 2.7e15 },
-  { id: 'dango', room: 3, name: 'Dango Grill', dish: 'Dango', sprite: 'dango', kind: 'sweet', time: 24, value: 4e16, cost: 0, upBase: 8e17 },
-  { id: 'shortcake', room: 3, name: 'Shortcake Table', dish: 'Shortcake', sprite: 'shortcake', kind: 'sweet', time: 28, value: 2.2e18, cost: 6e19 },
-  { id: 'mooncake', room: 3, name: 'Mooncake Oven', dish: 'Mooncake', sprite: 'mooncake', kind: 'bake', time: 32, value: 1.4e20, cost: 1e22 },
+  { id: 'tea', room: 0, name: 'Kettle Tea', dish: 'Pot of tea', sprite: 'dish_tea', kind: 'brew', time: 3, value: 1, cost: 0, upBase: 10 },
+  { id: 'bread', room: 0, name: 'Loaf Oven', dish: 'Fresh loaf', sprite: 'dish_bread', kind: 'bake', time: 5, value: 8, cost: 30 },
+  { id: 'pancakes', room: 0, name: 'Pancake Griddle', dish: 'Pancake stack', sprite: 'dish_pancakes', kind: 'sweet', time: 7, value: 900, cost: 4500 },
+  { id: 'croissant', room: 1, name: 'Croissant Rack', dish: 'Croissant', sprite: 'dish_croissant', kind: 'bake', time: 9, value: 6.5e4, cost: 0, upBase: 1e6 },
+  { id: 'pie', room: 1, name: 'Pie Shelf', dish: 'Berry pie', sprite: 'dish_pie', kind: 'bake', time: 11, value: 1.1e6, cost: 2.7e7 },
+  { id: 'cupcake', room: 1, name: 'Cupcake Corner', dish: 'Cupcake', sprite: 'dish_cupcake', kind: 'sweet', time: 13, value: 6.5e7, cost: 2e9 },
+  { id: 'fish', room: 2, name: 'Fish Grill', dish: 'Grilled fish', sprite: 'dish_fish', kind: 'savory', time: 15, value: 1.1e10, cost: 0, upBase: 1.6e11 },
+  { id: 'dumpling', room: 2, name: 'Dumpling Steamer', dish: 'Dumplings', sprite: 'dish_dumpling', kind: 'savory', time: 18, value: 1.1e12, cost: 4e13 },
+  { id: 'noodles', room: 2, name: 'Noodle Pot', dish: 'Noodle bowl', sprite: 'dish_noodles', kind: 'savory', time: 21, value: 5e13, cost: 2.7e15 },
+  { id: 'dango', room: 3, name: 'Dango Grill', dish: 'Dango', sprite: 'dish_dango', kind: 'sweet', time: 24, value: 4e16, cost: 0, upBase: 8e17 },
+  { id: 'shortcake', room: 3, name: 'Shortcake Table', dish: 'Shortcake', sprite: 'dish_shortcake', kind: 'sweet', time: 28, value: 2.2e18, cost: 6e19 },
+  { id: 'mooncake', room: 3, name: 'Mooncake Oven', dish: 'Mooncake', sprite: 'dish_mooncake', kind: 'bake', time: 32, value: 1.4e20, cost: 1e22 },
 ];
 
-// Cat coats: tinted variants of the two cat sprites (scene.js makes them at load time).
-// tint: { hue (deg), sat (x), light (x), sepia (0..1) } applied per pixel.
+// Cat coats: palette swaps of the real LPC cat sprite (tools/import_pixel_art.py makes one
+// 128 px block per coat in game/assets/pixel/cats.png; the fur ramps live there).
 export const COATS = {
-  ginger: { name: 'Ginger', base: 'cat', tint: null },
-  cream: { name: 'Cream', base: 'cat', tint: { sat: 0.35, light: 1.18 } },
-  grey: { name: 'Grey', base: 'cat', tint: { sat: 0, light: 0.92 } },
-  snow: { name: 'Snow', base: 'cat', tint: { sat: 0.05, light: 1.42 } },
-  cocoa: { name: 'Cocoa', base: 'cat', tint: { sat: 0.55, light: 0.62 } },
-  rose: { name: 'Rose', base: 'cat', tint: { hue: -38, sat: 0.8, light: 1.1 } },
-  sky: { name: 'Sky', base: 'cat', tint: { hue: 175, sat: 0.55, light: 1.12 } },
-  midnight: { name: 'Midnight', base: 'cat_black', tint: null },
-  lilac: { name: 'Lilac', base: 'cat_black', tint: { sat: 0.7, light: 1.9 } },
-  smoke: { name: 'Smoke', base: 'cat_black', tint: { sat: 0.1, light: 1.45 } },
+  ginger: { name: 'Ginger', base: 'cat' },
+  cream: { name: 'Cream', base: 'cat' },
+  grey: { name: 'Grey', base: 'cat' },
+  snow: { name: 'Snow', base: 'cat' },
+  cocoa: { name: 'Cocoa', base: 'cat' },
+  rose: { name: 'Rose', base: 'cat' },
+  sky: { name: 'Sky', base: 'cat' },
+  midnight: { name: 'Midnight', base: 'cat' },
+  lilac: { name: 'Lilac', base: 'cat' },
+  smoke: { name: 'Smoke', base: 'cat' },
 };
 
 // The cat pool. The first cat (Mochi) starts on the tea station; the rest come to the door
@@ -106,9 +106,9 @@ export const CATS = [
 // slot = where scene.js draws it in that room (0..3).
 export const DECOR = [
   { id: 'plant', room: 0, slot: 0, name: 'Potted Fern', sprite: 'plant', hearts: 5, cozy: 1 },
-  { id: 'clock', room: 0, slot: 1, name: 'Mantel Clock', sprite: 'clock', hearts: 15, cozy: 2 },
-  { id: 'candle', room: 0, slot: 2, name: 'Honey Candle', sprite: 'candle', hearts: 30, cozy: 3 },
-  { id: 'picture', room: 0, slot: 3, name: 'Meadow Painting', sprite: 'picture', hearts: 50, cozy: 4 },
+  { id: 'clock', room: 0, slot: 1, name: 'Mantel Clock', sprite: 'clock_0', hearts: 15, cozy: 2 },
+  { id: 'candle', room: 0, slot: 2, name: 'Honey Candle', sprite: 'candles_0', hearts: 30, cozy: 3 },
+  { id: 'picture', room: 0, slot: 3, name: 'Meadow Painting', sprite: 'painting', hearts: 50, cozy: 4 },
   { id: 'couch', room: 1, slot: 0, name: 'Reading Couch', sprite: 'couch', hearts: 70, cozy: 5 },
   { id: 'books', room: 1, slot: 1, name: 'Recipe Books', sprite: 'books', hearts: 100, cozy: 5 },
   { id: 'tulip', room: 1, slot: 2, name: 'Window Tulips', sprite: 'tulip', hearts: 130, cozy: 6 },
@@ -125,10 +125,10 @@ export const DECOR = [
 
 // Hats: bought once with hearts, worn by one cat (bonus at its station).
 export const HATS = [
-  { id: 'ribbon', name: 'Red Ribbon', sprite: 'ribbon', hearts: 25, bonus: 0.25 },
-  { id: 'sunhat', name: 'Sun Hat', sprite: 'sunhat', hearts: 100, bonus: 0.5 },
-  { id: 'tophat', name: 'Top Hat', sprite: 'tophat', hearts: 220, bonus: 0.75 },
-  { id: 'crown', name: 'Little Crown', sprite: 'crown', hearts: 400, bonus: 1 },
+  { id: 'ribbon', name: 'Red Ribbon', sprite: 'hat_ribbon', hearts: 25, bonus: 0.25 },
+  { id: 'sunhat', name: 'Sun Hat', sprite: 'hat_sunhat', hearts: 100, bonus: 0.5 },
+  { id: 'tophat', name: 'Top Hat', sprite: 'hat_tophat', hearts: 220, bonus: 0.75 },
+  { id: 'crown', name: 'Little Crown', sprite: 'hat_crown', hearts: 400, bonus: 1 },
 ];
 
 // Gift bird outcomes (weights).
@@ -146,15 +146,13 @@ export const THEME = {
   dayLength: 360, // seconds for a full day and night
 };
 
-// Which way each character PNG looks: 'left', 'right' or 'front'.
-// Checked by eye on the PNGs in assets/sprites: both the Fluent "Cat" and "Black cat" walk left
-// (head and nose on the left, tail on the right).
-// The bird looks left. Cats face their station; the bird faces where it flies.
+// Which way each character sheet looks: 'left', 'right' or 'front'. Checked by eye on
+// game/assets/pixel: the LPC cat's base row (row 0 of cats.png) walks right (row 3 is the same
+// cat walking left, used instead of mirroring); the LPC bird's base row (row 0 of bird.png)
+// flies left. Cats face their station; the bird faces where it flies.
 export const FACING = {
-  cat: 'left',
-  cat_black: 'left',
+  cat: 'right',
   bird: 'left',
-  teddy: 'front',
 };
 
 // True when a sprite must be mirrored to look the way it should ('left' or 'right').

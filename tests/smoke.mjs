@@ -10,7 +10,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const dir = process.argv[2] || 'game';
 const OUT = 'build/screens';
 const SAVE_KEY = 'kettle-cats.save.v1';
-const MAX_MS = 6 * 60 * 1000; // wall-clock cap for the bot run
+const MAX_MS = (Number(process.env.SMOKE_MAX_S) || 360) * 1000; // wall-clock cap for the bot run
 fs.mkdirSync(OUT, { recursive: true });
 for (const f of fs.readdirSync(OUT)) if (f.startsWith('fail-')) fs.rmSync(`${OUT}/${f}`);
 
@@ -34,13 +34,23 @@ const sig = () => ev(() => {
     g.cats.map((c) => [c.id, c.station, c.hat, c.pets]), Object.values(g.stations).map((s) => s.level)]);
 });
 
+// The room fills the screen; the dock's pips switch rooms and its buttons open the sheet.
 async function viewRoom(room) {
   if ((await ev(() => window.__pw.state.view)) === room) return;
   await page.click(`[data-act="view"][data-room="${room}"]`, { timeout: 3000 });
 }
-async function openTab(tab) { await page.click(`[data-tab="${tab}"]`, { timeout: 3000 }); }
+async function openTab(tab) {
+  if (await page.isVisible(`#sheet.on[data-tab="${tab}"]`)) return;
+  await page.click(`.dock [data-tab="${tab}"]`, { timeout: 3000 });
+}
+// A player folds the sheet (and any station card) away before tapping something in the room.
+async function clearRoom() {
+  if (await page.isVisible('#sheet.on')) await page.click('#sheet [data-act="close-sheet"]', { timeout: 3000 });
+  if (await page.isVisible('#pop.on')) await page.click('#pop [data-act="close-pop"]', { timeout: 3000 });
+}
 async function clickCanvas(p) {
   if (!p) return false;
+  await clearRoom();
   const box = await page.locator('#scene').boundingBox();
   await page.mouse.click(box.x + p.x, box.y + p.y);
   return true;
@@ -53,9 +63,15 @@ async function perform(a) {
     case 'pet': {
       const st = await ev((id) => window.__pw.game.cat(id).station, a.cat);
       if (st) await viewRoom(await roomOf(st));
+      await clearRoom();
       return clickCanvas(await ev((id) => window.__pw.catPoint(id), a.cat));
     }
-    case 'bird': return clickCanvas(await ev(() => window.__pw.birdPoint()));
+    case 'bird': {
+      await clearRoom();
+      const bp = await ev(() => window.__pw.birdPoint());
+      if (process.env.SMOKE_DEBUG) console.log('  bird at', JSON.stringify(bp), await ev((q) => JSON.stringify([window.__pw.scene().hit(q.x, q.y, window.__pw.game), document.elementFromPoint(q.x, q.y)?.id, window.__pw.game.bird.active]), bp));
+      return clickCanvas(bp);
+    }
     case 'room': await page.click(`[data-act="room"][data-room="${a.room}"]`, { timeout: 3000 }); return true;
     case 'build': await viewRoom(await roomOf(a.station)); await openTab('stations'); await page.click(`[data-act="build"][data-station="${a.station}"]`, { timeout: 3000 }); return true;
     case 'upgrade':
@@ -105,6 +121,7 @@ try {
       acts++;
       if (ok && (await sig()) !== before) { kinds[a.type] = (kinds[a.type] || 0) + 1; continue; }
       missed++;
+      if (process.env.SMOKE_DEBUG && missed < 6) console.log(`  missed ${JSON.stringify(a)} ok=${ok}`);
       break; // let time pass before asking again
     }
     if (!done.early && s.t >= 150) { done.early = true; await viewRoom(0); await openTab('stations'); await shot('2-early'); }
@@ -131,23 +148,43 @@ try {
   check(acts > 0 && missed / acts < 0.15, `bot clicks land (${missed}/${acts} missed)`);
   for (const k of ['pet', 'upgrade', 'build', 'adopt', 'room', 'decor', 'buyHat']) check((kinds[k] || 0) > 0, `the bot did "${k}" through the page`);
 
-  // ---------- the side tabs ----------
+  // ---------- a station's card from the room itself ----------
   await page.click('#modal.on [data-act="close"]');
+  await viewRoom(0);
+  await clearRoom();
+  const sr = await ev(() => window.__pw.scene().stationRect('tea', window.__pw.game));
+  const sbox = await page.locator('#scene').boundingBox();
+  await page.mouse.click(sbox.x + sr.x + sr.w / 2, sbox.y + sr.y + sr.h * 0.75);
+  await page.waitForTimeout(200);
+  check(await page.isVisible('#pop.on [data-act="upgrade"][data-station="tea"]'), 'clicking the kettle in the room opens its card');
+  await ev(() => { const g = window.__pw.game; g.coins += g.upgradeCost('tea', 1).cost; window.__pw.ui.setMult(1); });
+  const lv0 = await ev(() => window.__pw.game.stations.tea.level);
+  await page.click('#pop.on [data-act="upgrade"][data-station="tea"]');
+  check((await ev(() => window.__pw.game.stations.tea.level)) > lv0, 'its Upgrade button works');
+  await shot('6-popover');
+  await page.keyboard.press('Escape');
+  check(!(await page.isVisible('#pop.on')), 'Esc folds the card away');
+
+  // ---------- the sheets ----------
   await viewRoom(3);
-  for (const [tab, name] of [['cats', '6-cats-tab'], ['decor', '7-decor-tab'], ['hats', '8-hats-tab']]) {
+  for (const [tab, name] of [['cats', '7-cats-tab'], ['decor', '7-decor-tab'], ['hats', '8-hats-tab']]) {
     await openTab(tab);
     await page.waitForTimeout(200);
     await shot(name);
   }
+  await page.keyboard.press('Escape');
+  check(!(await page.isVisible('#sheet.on')), 'Esc folds the sheet away');
   const fits = await ev(() => document.documentElement.scrollHeight <= window.innerHeight + 1 && document.documentElement.scrollWidth <= window.innerWidth + 1);
   check(fits, 'the page fits 1280x720 without scrolling');
+  const k = await ev(() => { const c = document.getElementById('scene'); return c.clientWidth / c.width; });
+  check(k === 4, `the room fills 1280x720 at exactly 4x (got ${k}x)`);
   const text = await ev(() => document.title + document.body.innerText);
   check(!/slime/i.test(text), 'no template text left in the page');
 
   // ---------- saving: reload after 3 hours away ----------
   await ev(() => window.__pw.save());
   const before = await ev(() => { const x = window.__pw.game; return { coins: x.coins, levels: Object.values(x.stations).map((s) => s.level).join(','), cats: x.cats.length, rooms: x.rooms }; });
-  await page.goto(`${base}assets/fonts/OFL-Baloo2.txt`); // leave the game (same origin) and turn the clock back 3 hours
+  await page.goto(`${base}assets/fonts/OFL-Quicksand.txt`); // leave the game (same origin) and turn the clock back 3 hours
   await ev(async (key) => {
     const shift = (txt) => { const r = JSON.parse(txt); r.savedAt -= 3 * 3600 * 1000; return JSON.stringify(r); };
     const ls = localStorage.getItem(key);
@@ -182,6 +219,12 @@ try {
   await page.setViewportSize({ width: 900, height: 700 });
   await page.waitForTimeout(400);
   await shot('11-narrow', { fullPage: true });
+  const nk = await ev(() => { const c = document.getElementById('scene'); return c.clientWidth / c.width; });
+  check(Number.isInteger(nk) && nk >= 2, `a 900x700 window shows the room at a whole scale (${nk}x)`);
+  await page.click('.dock [data-tab="cats"]');
+  await page.waitForTimeout(350);
+  check(await page.isVisible('#pane-cats [data-act="adopt"], #pane-cats .door'), 'the dock works on a narrow window');
+  await shot('12-narrow-sheet');
 } catch (e) {
   failures.push(String(e));
   console.log(`FAIL ${e}`);

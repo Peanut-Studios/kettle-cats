@@ -9,6 +9,7 @@ import {
 } from '../game/js/data.js';
 import { Game, levelsCost, friendLevel, milestonesReached, nextMilestone } from '../game/js/logic.js';
 import { Bot, applyAction } from '../game/js/bot.js';
+import { ATLAS, COAT_BLOCK } from '../game/js/atlas.js';
 
 const t0 = Date.now();
 const failures = [];
@@ -361,19 +362,25 @@ function checkFestival() {
 
 // ---------- art and text ----------
 function checkFacing() {
+  // The characters are real pixel sprite sheets (tools/import_pixel_art.py): the LPC cat (every
+  // coat is a palette swap of it) and the LPC bird. Decor of rooms 2-4 still has Fluent icons in assets/sprites.
+  const sheets = { cat: 'game/assets/pixel/cats.png', bird: 'game/assets/pixel/bird.png' };
+  const characters = Object.keys(sheets);
+  const missing = characters.filter((id) => !['left', 'right', 'front'].includes(FACING[id]));
+  check(characters.every((id) => fs.existsSync(sheets[id])), 'the cat and bird sprite sheets are there');
+  check(missing.length === 0, `every character sprite declares its facing${missing.length ? ` (missing: ${missing.join(', ')})` : ''}`);
+  check(Object.values(COATS).every((c) => characters.includes(c.base)), 'every coat is a palette swap of a character sheet (and uses its facing)');
+  check(Object.keys(COATS).every((id) => id in COAT_BLOCK), 'every coat has its block in cats.png');
+  // Everything else is a prop: dishes, decor, hats and icons never face anyone.
   const dir = 'game/assets/sprites';
   const sprites = fs.readdirSync(dir).filter((f) => f.endsWith('.png')).map((f) => f.replace('.png', ''));
-  const characters = ['cat', 'cat_black', 'bird'];
-  const missing = characters.filter((id) => !['left', 'right', 'front'].includes(FACING[id]));
-  check(characters.every((id) => sprites.includes(id)), 'the cat, black cat and bird sprites are there');
-  check(missing.length === 0, `every character sprite declares its facing${missing.length ? ` (missing: ${missing.join(', ')})` : ''}`);
-  check(Object.values(COATS).every((c) => characters.includes(c.base)), 'every coat is a tint of a character sprite (and uses its facing)');
-  // Everything else is a prop: dishes, decor, hats and icons never face anyone.
   const props = sprites.filter((id) => !characters.includes(id));
-  check(props.every((id) => !FACING[id] || FACING[id] === 'front'), 'props (dishes, decor, hats, icons) do not need mirroring');
+  check(props.every((id) => !FACING[id] || FACING[id] === 'front') && Object.keys(ATLAS).every((id) => !FACING[id] || FACING[id] === 'front'), 'props (dishes, decor, hats, icons) do not need mirroring');
   const used = [...STATIONS.map((s) => s.sprite), ...DECOR.map((d) => d.sprite), ...HATS.map((h) => h.sprite)];
-  const lost = used.filter((id) => !sprites.includes(id));
-  check(lost.length === 0, `every station, decor and hat sprite exists${lost.length ? ` (missing: ${lost.join(', ')})` : ''}`);
+  const lost = used.filter((id) => !ATLAS[id] && !sprites.includes(id));
+  check(lost.length === 0, `every station, decor and hat icon exists${lost.length ? ` (missing: ${lost.join(', ')})` : ''}`);
+  const pixLost = [...STATIONS.map((s) => s.sprite), ...HATS.map((h) => h.sprite), ...DECOR.filter((d) => d.room === 0).map((d) => d.sprite)].filter((id) => !ATLAS[id]);
+  check(pixLost.length === 0, `every dish, hat and kitchen decor piece has a pixel sprite${pixLost.length ? ` (missing: ${pixLost.join(', ')})` : ''}`);
   check(mustFlip('left', 'right') && mustFlip('right', 'left') && !mustFlip('right', 'right') && !mustFlip('left', 'left') && !mustFlip('front', 'left') && !mustFlip(undefined, 'left'), 'mustFlip mirrors only sprites that look the wrong way');
 }
 

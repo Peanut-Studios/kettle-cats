@@ -1,9 +1,19 @@
 // Small page helpers shared by the UI modules: elements, sprites, notices (toasts and
 // banners), tooltips and little bump animations. No game rules here.
+import { ATLAS } from './atlas.js';
+
 export const $ = (id) => document.getElementById(id);
 export const SPR = (id) => `assets/sprites/${id}.png`;
 export const img = (id, cls = '') => `<img src="${SPR(id)}" alt=""${cls ? ` class="${cls}"` : ''}>`;
-export const coin = (n) => `${img('coin')}${n}`;
+// A pixel sprite from the atlas, drawn crisp at a whole scale s (CSS background, pixelated).
+const ATLAS_W = 512;
+export function pix(id, s = 2, cls = '') {
+  const r = ATLAS[id];
+  if (!r) return img(id, cls);
+  return `<i class="px ${cls}" style="width:${r[2] * s}px;height:${r[3] * s}px;background-position:-${r[0] * s}px -${r[1] * s}px;background-size:${ATLAS_W * s}px auto"></i>`;
+}
+export const coin = (n) => `${pix('coin', 2, 'ci')}${n}`;
+export const heart = (n) => `${pix('heart', 2, 'ci')}${n}`;
 export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // Sets text / attributes only when they change, so per-frame updates stay cheap.
@@ -41,13 +51,13 @@ function notice(inner, cls, ms) {
   noticeT = setTimeout(() => el.remove(), ms + 50);
 }
 
-export function toast(html, icon = 'sparkles', cls = '') {
-  notice(`${img(icon)}<span>${html}</span>`, cls, 2600);
+export function toast(html, icon = null, cls = '') {
+  notice(`${icon ? pix(icon, 2) : ''}<span>${html}</span>`, cls, 2600);
 }
 
 // A milestone or a new room: the same pill, with a title and a short line.
 export function banner(title, sub, icon, cls = '') {
-  notice(`${img(icon)}<span><b>${title}</b>${sub ? ` <small>${sub}</small>` : ''}</span>`, `big ${cls}`, 2600);
+  notice(`${icon ? pix(icon, 2) : ''}<span><b>${title}</b>${sub ? ` <small>${sub}</small>` : ''}</span>`, `big ${cls}`, 2600);
 }
 
 // ---------- tooltips: any element with data-tip (HTML allowed) ----------

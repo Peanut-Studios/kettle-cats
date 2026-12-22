@@ -499,7 +499,11 @@ class Audio {
     this.resume();
     this.syncMusic();
   }
-  resume() { if (this.ctx && this.ctx.state !== 'running' && this.ctx.state !== 'closed') this.ctx.resume().catch(() => {}); }
+  resume() {
+    if (!this.ctx || this.ctx.state === 'closed') return;
+    if (this.muted) { if (this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); return; } // muted: let the audio thread rest
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+  }
 
   applyGain(now = false) {
     if (!this.g) return;
@@ -566,7 +570,13 @@ class Audio {
     this.play('coin', { size, note: pick(COIN_NOTES) - Math.round(size * 2), pan: (rnd() - 0.5) * 0.7, gain: 0.8 / (1 + dense * 0.18), force: true });
   }
 
-  setMuted(b) { this.settings.muted = !!b; this.save(); this.applyGain(); this.syncMusic(); }
+  // Muted, the context is suspended after the fade so the audio thread stops working too.
+  setMuted(b) {
+    this.settings.muted = !!b; this.save(); this.applyGain(); this.syncMusic();
+    if (!this.ctx) return;
+    if (this.muted) setTimeout(() => { if (this.muted && this.ctx.state === 'running') this.ctx.suspend().catch(() => {}); }, 250);
+    else this.resume();
+  }
   toggleMute() { this.setMuted(!this.muted); return this.muted; }
   setVolume(v) { this.settings.volume = Math.max(0, Math.min(1, Number(v) || 0)); this.save(); this.applyGain(); }
   music(on = !this.settings.music) { this.settings.music = !!on; this.save(); this.syncMusic(); return this.settings.music; }
