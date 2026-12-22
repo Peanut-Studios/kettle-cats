@@ -48,7 +48,8 @@ body.tall .stage { padding: 64px 0 166px; }
 .hud { position: fixed; z-index: 6; display: flex; gap: 8px; align-items: flex-start; pointer-events: none; }
 .hud > * { pointer-events: auto; }
 .hud-tl { top: 12px; left: 12px; }
-.hud-tr { top: 12px; right: 12px; align-items: center; }
+/* bottom right: itch.io puts its Follow and Collection buttons over the top right of the embed */
+.hud-tr { bottom: 12px; right: 12px; align-items: center; }
 .hud-tc { top: 12px; left: 50%; transform: translateX(-50%); flex-direction: column; align-items: center; gap: 8px; }
 .chip, .goal, .icon-btn, .dock, .toast, .pop, .sheet, .modal-card, .tip {
   background: var(--panel); border: 2px solid var(--line); border-radius: var(--r); box-shadow: var(--inset), var(--shadow);
@@ -286,11 +287,12 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 22px; border: 2px sol
 .loading { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: var(--frame); color: var(--ink3); font: 400 20px var(--pix); transition: opacity .4s; }
 .loading.gone { opacity: 0; pointer-events: none; }
 
-@media (max-width: 1180px) { body:not(.tall) .hud-tc { top: 64px; } body:not(.tall) .sheet { top: 108px; } }
+@media (max-width: 1180px) { body:not(.tall) .hud-tc { top: 64px; } body:not(.tall) .sheet { top: 108px; }
+  body:not(.tall) .hud-tr { bottom: auto; right: auto; top: 60px; left: 12px; } }
 
 /* ---------- tall and narrow screens: dock under the scene, the sheet from the bottom ---------- */
 body.tall .hud-tl { left: 8px; top: 8px; }
-body.tall .hud-tr { right: 8px; top: 8px; }
+body.tall .hud-tr { right: 8px; top: 8px; bottom: auto; }
 body.tall .hud-tc { top: auto; bottom: 118px; flex-direction: column-reverse; }
 body.tall .chip { height: 40px; }
 body.tall .chip b { font-size: 16px; }
