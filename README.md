@@ -12,13 +12,14 @@ node tests/smoke.mjs      # the bot plays through the real page in Chromium by c
 tools/verify.sh           # everything above + the web build in build/web
 node tools/audio_check.mjs  # renders every sound offline: peak / RMS dBFS, no silence, no clipping, play() starts instantly
 node tools/cover.mjs      # itch.io cover to itch/cover.png, from tools/cover.html
-python3 tools/import_art.py <fluentui-emoji clone>  # copy the picked Fluent Emoji 3D sprites into game/assets/sprites
+python3 tools/import_pixel_art.py [/tmp/art]  # cut and pack the pixel art (sources listed in the script and CREDITS.md)
+node tools/pixel_shots.mjs build/pixel-shots rooms  # every room by day, by night in the rain, with and without decor
 tools/ship.sh             # butler push build/web to itch.io (CI does this from main)
 ```
 Playwright: `npm ci && npx playwright install chromium` (CI does this). To listen to every sound by hand, serve the repo root (`node tools/serve.mjs . 8080`) and open http://127.0.0.1:8080/tools/audio_check.html.
 
 ## Layout
-- `game/`: the web build. `index.html`, `css/style.css` (colors in `:root`), `js/`: `data.js` content and tuning, `logic.js` rules (pure, runs in Node), `bot.js` playtest bot, `scene.js` and `sprites.js` the canvas, `audio.js` the Web Audio synth (sound effects and generative music, no audio files), `main.js`, `ui.js` and `save.js` the page and saving. `assets/` sprites (Fluent Emoji 3D) and fonts (Baloo 2, Quicksand).
+- `game/`: the web build. `index.html`, `css/style.css` (colors in `:root`), `js/`: `data.js` content and tuning, `logic.js` rules (pure, runs in Node), `bot.js` playtest bot, `scene.js` and `sprites.js` the canvas, `audio.js` the Web Audio synth (sound effects and generative music, no audio files), `main.js`, `ui.js` and `save.js` the page and saving. `rooms.js` the four room dioramas. `assets/` pixel art (`assets/pixel/`) and fonts (Jersey 15, Quicksand).
 - `tests/`: `playtest.mjs` (Node) and `smoke.mjs` (Chromium).
 - `tools/`: verify, ship, cover, audio check, art import, dev server.
 - `itch/`: `cover.png` (630x500), `embed.json` (1280x720, fullscreen button, mobile friendly, landscape), `page.json` (store page: tagline, genre, tags, description).

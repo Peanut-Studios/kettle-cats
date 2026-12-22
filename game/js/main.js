@@ -1,5 +1,5 @@
-// Kettle Cats: boots the page and wires the rules (logic.js), the scene (scene.js),
-// the sound (audio.js), the panels (ui.js) and saving (save.js) together.
+// Kettle Cats: boots the page and wires the rules (logic.js), the pixel scene (scene.js),
+// the sound (audio.js), the interface over it (ui.js) and saving (save.js) together.
 // URL options: ?manual (no real-time clock; tests drive time with __pw.advance),
 // ?seed=N (seed of a new game), ?fresh (ignore the saved game).
 import { Game } from './logic.js';
@@ -8,7 +8,7 @@ import { Scene } from './scene.js';
 import { audio } from './audio.js';
 import { Saver } from './save.js';
 import { UI } from './ui.js';
-import { $, toast, initTooltips } from './ui-kit.js';
+import { $, toast, initTooltips, pix } from './ui-kit.js';
 import { openModal, closeModal, modalKind, titleHTML, awayHTML, festivalHTML, settingsHTML } from './ui-modals.js';
 
 const params = new URLSearchParams(location.search);
@@ -21,6 +21,11 @@ const state = { phase: 'loading', game: null, view: 0, savedAt: 0, hasSave: fals
 let scene = null;
 let ui = null;
 let hiddenAt = 0;
+let art = null; // pixel portraits for the modals
+const ICONS = { // dock and chip icons: pixel sprites from the atlas
+  coin: () => pix('coin', 3), heart: () => pix('heart', 3), stations: () => pix('dish_tea', 2),
+  cats: () => pix('cat_icon', 1), decor: () => pix('candles_0', 1), hats: () => pix('hat_tophat', 3),
+};
 
 // ---------- saving ----------
 const saver = new Saver({
@@ -41,7 +46,7 @@ function flush() {
   scene.handle(events, g);
   audio.handle(events);
   ui.handle(events, g);
-  if (events.some((e) => e.type === 'festival')) openModal('festival', festivalHTML(g), { force: modalKind() !== 'festival' && modalKind() !== 'title' });
+  if (events.some((e) => e.type === 'festival')) openModal('festival', festivalHTML(g, art), { force: modalKind() !== 'festival' && modalKind() !== 'title' });
   return events;
 }
 
@@ -57,11 +62,11 @@ function startPlay(offlineSec) {
   if (offlineSec > OFFLINE_MIN) {
     const off = state.game.applyOffline(offlineSec);
     flush();
-    openModal('away', awayHTML(off));
+    openModal('away', awayHTML(off, art));
   }
   saver.start(() => (state.phase === 'play' ? state.game : null));
   saver.save(state.game);
-  if (state.game.time < 5) toast('<b>Mochi</b> puts the kettle on. Tap a cat to pet it!', 'tea');
+  if (state.game.time < 5) toast('<b>Mochi</b> puts the kettle on. Tap a cat to pet it!', 'dish_tea');
   ui.render(0, true);
 }
 
@@ -103,7 +108,7 @@ function settingsAct(a, t) {
       setGame(game);
       saver.save(game);
       closeModal();
-      toast('Save code loaded. Welcome back!', 'floppy', 'green');
+      toast('Save code loaded. Welcome back!', 'cat_icon', 'green');
     } catch (e) { msg.className = 'msg bad'; msg.textContent = e.message; }
   } else if (a === 'reset') $('resetConfirm').classList.add('on');
   else if (a === 'reset-cancel') $('resetConfirm').classList.remove('on');
@@ -113,17 +118,13 @@ function settingsAct(a, t) {
       saver.start(() => (state.phase === 'play' ? state.game : null));
       saver.save(state.game);
       closeModal();
-      toast('A brand new tea house. Mochi is waiting!', 'face', 'green');
+      toast('A brand new tea house. Mochi is waiting!', 'cat_icon', 'green');
     });
   } else return false;
   return true;
 }
 
-function syncMute() {
-  const b = $('muteBtn');
-  b.querySelector('img').src = `assets/sprites/${audio.muted ? 'mute' : 'speaker'}.png`;
-  b.classList.toggle('off', !!audio.muted);
-}
+function syncMute() { $('muteBtn').classList.toggle('off', !!audio.muted); }
 
 // ---------- input ----------
 function canvasPoint(ev) {
@@ -136,10 +137,10 @@ function onCanvasDown(ev) {
   const p = canvasPoint(ev);
   const g = state.game;
   const hit = scene.hit(p.x, p.y, g);
-  if (!hit) return;
+  if (!hit) { ui.closePop(); ui.closeSheet(); return; }
   if (hit.type === 'cat') g.pet(hit.cat);
   else if (hit.type === 'bird') g.catchBird();
-  else if (hit.type === 'station') ui.flashStation(hit.station);
+  else if (hit.type === 'station') { if (ui.pop === hit.station) ui.closePop(); else { audio.play('click'); ui.openPop(hit.station); } }
   flush();
   ui.render(0, true);
 }
@@ -166,6 +167,7 @@ function onKey(ev) {
   const n = Number(ev.key);
   if (state.phase === 'play' && n >= 1 && n <= 4) ui.setView(n - 1);
   else if (ev.key === 'Escape' && ['away', 'settings', 'festival'].includes(modalKind())) closeModal();
+  else if (ev.key === 'Escape' && !modalKind()) { if (ui.pop) ui.closePop(); else ui.closeSheet(); }
   else if (ev.key === 'Enter' && modalKind() === 'title') start();
 }
 
@@ -174,14 +176,15 @@ const unlock = () => audio.unlock();
 window.addEventListener('pointerdown', unlock, { capture: true });
 window.addEventListener('keydown', unlock, { capture: true });
 
-// ---------- layout: the scene keeps 16:9 and is as big as the play area allows ----------
+// ---------- layout: the room fills the window at the biggest whole-number scale ----------
+// On a tall window (phones) the dock sits under the scene instead of over it.
 function fit() {
-  const play = $('play');
-  const narrow = window.innerWidth <= 1000;
-  const used = $('rooms').offsetHeight + $('goal').offsetHeight + 20; // room pills, goal line, gaps
-  const w = narrow ? play.clientWidth : Math.min(play.clientWidth, (play.clientHeight - used) * 16 / 9);
-  $('playInner').style.width = narrow ? '' : `${Math.max(240, Math.floor(w))}px`;
-  $('side').style.height = narrow ? '' : `${$('playInner').offsetHeight}px`; // the panel lines up with the scene
+  const tall = window.innerWidth / window.innerHeight < 1.2;
+  document.body.classList.toggle('tall', tall);
+  const k = scene.fit(window.innerWidth, window.innerHeight - (tall ? 230 : 0), tall);
+  const st = $('stage'), pan = 320 * k > window.innerWidth;
+  st.classList.toggle('pan', pan);
+  if (pan) st.scrollLeft = (320 * k - window.innerWidth) / 2;
 }
 
 // ---------- the loop ----------
@@ -195,7 +198,10 @@ function frame(now) {
   scene.update(dt, g);
   scene.draw(g);
   ui.render(dt);
-  requestAnimationFrame(frame);
+  // A calm room needs few frames: ask for the next one only after 1/30 s (something moves) or
+  // 1/15 s (it only simmers), so the browser does not draw and composite 60 a second for nothing.
+  const wait = 1000 / (state.phase === 'play' ? scene.fps(g) : 15);
+  setTimeout(() => requestAnimationFrame(frame), wait - 8);
 }
 
 document.addEventListener('visibilitychange', () => {
@@ -203,26 +209,26 @@ document.addEventListener('visibilitychange', () => {
   if (!hiddenAt || state.phase !== 'play' || MANUAL) return;
   const gap = (Date.now() - hiddenAt) / 1000;
   hiddenAt = 0;
-  if (gap > OFFLINE_MIN) { const off = state.game.applyOffline(gap); flush(); openModal('away', awayHTML(off)); }
+  if (gap > OFFLINE_MIN) { const off = state.game.applyOffline(gap); flush(); openModal('away', awayHTML(off, art)); }
   else if (gap > 0) state.game.step(gap);
 });
 
 // ---------- boot ----------
 async function boot() {
-  const fonts = Promise.all([document.fonts.load('800 20px "Baloo 2"'), document.fonts.load('600 14px Quicksand')]).catch(() => {});
+  const fonts = Promise.all([document.fonts.load('20px "Jersey 15"'), document.fonts.load('600 14px Quicksand')]).catch(() => {});
   const [sprites, rec] = await Promise.all([loadSprites(), saver.load(), fonts]);
   await document.fonts.ready;
   if (rec && !FRESH) { state.game = rec.game; state.savedAt = rec.savedAt; state.hasSave = true; } else state.game = new Game(newSeed());
 
-  scene = new Scene($('scene'), sprites);
-  ui = new UI({ sprites, getGame: () => state.game, setView: (i) => { state.view = i; scene.setView(i); }, flush });
+  scene = new Scene($('scene'), sprites, $('fx'));
+  ui = new UI({ sprites, getGame: () => state.game, setView: (i) => { state.view = i; scene.setView(i); }, flush, stationRect: (id) => scene.stationRect(id, state.game) });
+  art = { cat: sprites.portrait('ginger'), cat2: sprites.portrait('midnight', 'nap'), pix };
+  for (const el of document.querySelectorAll('i.px-ico')) el.outerHTML = ICONS[el.classList[1]]();
   ui.setView(0);
   initTooltips();
   syncMute();
   fit();
   window.addEventListener('resize', fit);
-  new ResizeObserver(() => { const w = $('stageWrap'); scene.resize(w.clientWidth, w.clientHeight); }).observe($('stageWrap'));
-  scene.resize($('stageWrap').clientWidth, $('stageWrap').clientHeight);
 
   const canvas = $('scene');
   canvas.addEventListener('pointerdown', onCanvasDown);
@@ -238,9 +244,14 @@ async function boot() {
   });
   document.addEventListener('keydown', onKey);
   $('modal').addEventListener('pointerdown', (ev) => { if (ev.target.id === 'modal' && ['away', 'settings', 'festival'].includes(modalKind())) closeModal(); });
+  // a click outside the sheet (but not on the dock or the room itself) folds it away
+  document.addEventListener('pointerdown', (ev) => {
+    if (!ui.open || modalKind() || ev.target.closest('#sheet, .dock, .hud, #scene, #pop, .tip')) return;
+    ui.closeSheet();
+  });
 
   state.phase = 'title';
-  openModal('title', titleHTML(state.hasSave ? { game: state.game } : null));
+  openModal('title', titleHTML(state.hasSave ? { game: state.game } : null, art));
   ui.render(0, true);
   requestAnimationFrame(frame);
   $('loading').classList.add('gone');
@@ -257,6 +268,8 @@ window.__pw = {
   save() { return saver.save(state.game); },
   async load() { const rec = await saver.load(); if (!rec) return false; setGame(rec.game); state.savedAt = rec.savedAt; return true; },
   view(i) { return ui.setView(i); },
+  get ui() { return ui; },
+  scene: () => scene,
 };
 
 boot();

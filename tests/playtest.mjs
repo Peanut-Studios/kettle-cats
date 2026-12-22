@@ -9,6 +9,8 @@ import {
 } from '../game/js/data.js';
 import { Game, levelsCost, friendLevel, milestonesReached, nextMilestone } from '../game/js/logic.js';
 import { Bot, applyAction } from '../game/js/bot.js';
+import { ATLAS, COAT_BLOCK } from '../game/js/atlas.js';
+import { LAYOUT, PROP, W, H } from '../game/js/rooms.js';
 
 const t0 = Date.now();
 const failures = [];
@@ -361,20 +363,43 @@ function checkFestival() {
 
 // ---------- art and text ----------
 function checkFacing() {
-  const dir = 'game/assets/sprites';
-  const sprites = fs.readdirSync(dir).filter((f) => f.endsWith('.png')).map((f) => f.replace('.png', ''));
-  const characters = ['cat', 'cat_black', 'bird'];
+  // The characters are real pixel sprite sheets (tools/import_pixel_art.py): the LPC cat (every
+  // coat is a palette swap of it) and the LPC bird. Everything else is in the pixel atlas.
+  const sheets = { cat: 'game/assets/pixel/cats.png', bird: 'game/assets/pixel/bird.png' };
+  const characters = Object.keys(sheets);
   const missing = characters.filter((id) => !['left', 'right', 'front'].includes(FACING[id]));
-  check(characters.every((id) => sprites.includes(id)), 'the cat, black cat and bird sprites are there');
+  check(characters.every((id) => fs.existsSync(sheets[id])), 'the cat and bird sprite sheets are there');
   check(missing.length === 0, `every character sprite declares its facing${missing.length ? ` (missing: ${missing.join(', ')})` : ''}`);
-  check(Object.values(COATS).every((c) => characters.includes(c.base)), 'every coat is a tint of a character sprite (and uses its facing)');
+  check(Object.values(COATS).every((c) => characters.includes(c.base)), 'every coat is a palette swap of a character sheet (and uses its facing)');
+  check(Object.keys(COATS).every((id) => id in COAT_BLOCK), 'every coat has its block in cats.png');
   // Everything else is a prop: dishes, decor, hats and icons never face anyone.
-  const props = sprites.filter((id) => !characters.includes(id));
-  check(props.every((id) => !FACING[id] || FACING[id] === 'front'), 'props (dishes, decor, hats, icons) do not need mirroring');
+  check(Object.keys(ATLAS).every((id) => !FACING[id] || FACING[id] === 'front'), 'props (dishes, decor, hats, icons) do not need mirroring');
   const used = [...STATIONS.map((s) => s.sprite), ...DECOR.map((d) => d.sprite), ...HATS.map((h) => h.sprite)];
-  const lost = used.filter((id) => !sprites.includes(id));
-  check(lost.length === 0, `every station, decor and hat sprite exists${lost.length ? ` (missing: ${lost.join(', ')})` : ''}`);
+  const lost = used.filter((id) => !ATLAS[id]);
+  check(lost.length === 0, `every station, decor and hat icon exists${lost.length ? ` (missing: ${lost.join(', ')})` : ''}`);
+  const pixLost = [...STATIONS.map((s) => s.sprite), ...HATS.map((h) => h.sprite), ...DECOR.map((d) => d.sprite)].filter((id) => !ATLAS[id]);
+  check(pixLost.length === 0, `every dish, hat and decor piece (all four rooms) has a pixel sprite${pixLost.length ? ` (missing: ${pixLost.join(', ')})` : ''}`);
+  check(!fs.existsSync('game/assets/sprites'), 'no leftover picture sprites outside the pixel atlas (game/assets/sprites is gone)');
   check(mustFlip('left', 'right') && mustFlip('right', 'left') && !mustFlip('right', 'right') && !mustFlip('left', 'left') && !mustFlip('front', 'left') && !mustFlip(undefined, 'left'), 'mustFlip mirrors only sprites that look the wrong way');
+}
+
+function checkLayouts() {
+  // Each room is its own pixel diorama (rooms.js): three station props, four decor slots,
+  // nap spots that stay clear of each other and of the dock, and every cat looks at its station.
+  check(LAYOUT.length === ROOMS.length, 'every room has a layout');
+  LAYOUT.forEach((L, r) => {
+    const name = ROOMS[r].name;
+    check(L.spots.length === 3 && L.spots.every((sp) => PROP[sp.prop]), `${name}: three station props`);
+    check(L.spots.every((sp) => sp.want === (sp.cat < sp.x ? 'right' : 'left') && (sp.cat < sp.x || sp.cat > sp.x + PROP[sp.prop].w)),
+      `${name}: every working cat stands beside its prop and looks at it`);
+    check(L.decor.length === 4 && L.decor.every((d) => d.x >= 0 && d.x < W && d.y < H), `${name}: four decor slots inside the room`);
+    const spread = L.lounge.every((a, i) => L.lounge.every((b, j) => i === j || Math.hypot(a.x - b.x, a.y - b.y) >= 12));
+    const clear = L.lounge.every((a) => a.y <= H && (a.y <= 164 || a.x < 82 || a.x > 238));
+    check(L.lounge.length >= 8 && spread && clear, `${name}: nap spots are spread out and clear of the dock`);
+    check(L.sky && L.sky.w > 0 && L.sky.h > 0, `${name}: a window or open sky`);
+  });
+  check(LAYOUT.every((L, r) => STATIONS.filter((s) => s.room === r).length === L.spots.length), 'every station has a prop in its own room');
+  check(DECOR.every((d) => LAYOUT[d.room].decor[d.slot]), 'every decor piece has a slot in its room');
 }
 
 function checkText() {
@@ -476,6 +501,7 @@ checkOffline();
 checkSave();
 checkFestival();
 checkFacing();
+checkLayouts();
 checkText();
 checkBot();
 

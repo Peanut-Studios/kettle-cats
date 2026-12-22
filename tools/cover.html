@@ -1,142 +1,52 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <!-- itch.io cover, 630x500. Rendered by tools/cover.mjs to itch/cover.png.
-     A warm tea house at dusk: four cats around a big steaming teapot.
-     Both cat PNGs look LEFT (checked by eye), so the cats left of the teapot are mirrored
-     (.flip) to look right, at the teapot. Coat tints here are CSS filters (cover only). -->
+     The real game scene (game/js/scene.js) of the Moon Garden at dusk (moon, paper lanterns,
+     blossoms), drawn at 2x with the game's own pixel art, under the title. Cats stand beside their stations facing them,
+     exactly as in the game (FACING in data.js). -->
+<base href="../game/">
 <style>
-  @font-face { font-family: 'Baloo 2'; src: url('../game/assets/fonts/Baloo2.ttf'); font-weight: 400 800; }
-  @font-face { font-family: 'Quicksand'; src: url('../game/assets/fonts/Quicksand.ttf'); font-weight: 300 700; }
+  @font-face { font-family: 'Jersey 15'; src: url('assets/fonts/Jersey15.ttf'); }
+  @font-face { font-family: 'Quicksand'; src: url('assets/fonts/Quicksand.ttf'); font-weight: 300 700; }
   * { box-sizing: border-box; }
   html, body { margin: 0; width: 630px; height: 500px; overflow: hidden; }
-  body { position: relative; font-family: 'Quicksand', sans-serif;
-    background:
-      radial-gradient(circle at 50% 62%, rgba(255, 214, 140, .75) 0, rgba(255, 214, 140, 0) 46%),
-      radial-gradient(circle, rgba(201, 120, 80, .10) 2.2px, transparent 2.6px) 0 0 / 26px 26px,
-      linear-gradient(#f9dcc0 0%, #f3c9a4 55%, #e9b48c 100%); }
-  .abs { position: absolute; }
-  img { position: absolute; display: block; }
-  .flip { transform: scaleX(-1); }
-
-  /* window with the evening sky */
-  .win { left: 170px; top: 132px; width: 290px; height: 214px; border-radius: 145px 145px 18px 18px;
-    background: linear-gradient(#4b3f86 0%, #8a5ea8 32%, #ef8e8a 66%, #ffc58a 100%);
-    box-shadow: 0 0 0 12px #fff4e4, 0 0 0 16px #d9a273, 0 14px 30px rgba(120, 60, 30, .35), inset 0 -30px 50px rgba(255, 200, 140, .45);
-    overflow: hidden; }
-  .win .hill { position: absolute; left: -30px; right: -30px; bottom: -70px; height: 120px; border-radius: 50%; background: #6a4f8a; opacity: .7; }
-  .win .hill.b { left: 120px; bottom: -80px; background: #59427a; }
-  .win .bar { position: absolute; background: #fff4e4; box-shadow: 0 2px 4px rgba(90, 50, 30, .25); }
-  .win .bar.v { left: 140px; top: 0; bottom: 0; width: 9px; }
-  .win .bar.h { left: 0; right: 0; top: 96px; height: 9px; }
-  .star { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #fff6d8; box-shadow: 0 0 6px 2px rgba(255, 240, 200, .8); }
-  .sill { left: 150px; top: 340px; width: 330px; height: 16px; border-radius: 8px; background: linear-gradient(#fff4e4, #e8c4a0); box-shadow: 0 6px 10px rgba(110, 60, 30, .25); }
-  .curtain { top: 112px; width: 78px; height: 250px; border-radius: 0 0 60px 30px;
-    background: repeating-linear-gradient(90deg, #f08ea0 0 13px, #e7788d 13px 26px); box-shadow: 0 10px 18px rgba(120, 50, 40, .25); }
-  .curtain.l { left: 132px; border-radius: 0 0 30px 70px; transform: skewX(4deg); }
-  .curtain.r { left: 420px; border-radius: 0 0 70px 30px; transform: skewX(-4deg); }
-  .rod { left: 118px; top: 104px; width: 394px; height: 12px; border-radius: 6px; background: linear-gradient(#c58652, #8a5634); }
-
-  /* lanterns */
-  .cord { width: 3px; background: #8a5634; top: 0; }
-  .glow { border-radius: 50%; background: radial-gradient(circle, rgba(255, 210, 120, .75) 0, rgba(255, 210, 120, 0) 65%); }
-
-  /* table */
-  .table { left: -20px; right: -20px; top: 386px; bottom: -10px; border-radius: 40px 40px 0 0;
-    background: linear-gradient(#c98b5a 0, #b87a4b 14px, #a86d42 15px, #8f5a35 100%);
-    box-shadow: 0 -4px 0 #e2a774, 0 -10px 24px rgba(110, 60, 30, .35); }
-  .runner { left: 120px; right: 120px; top: 386px; height: 26px; border-radius: 0 0 14px 14px;
-    background: repeating-linear-gradient(90deg, #fff7ea 0 10px, #fbe9d4 10px 20px);
-    box-shadow: 0 3px 6px rgba(90, 50, 30, .25); }
-  .shadow { border-radius: 50%; background: radial-gradient(ellipse, rgba(80, 40, 20, .38) 0, rgba(80, 40, 20, 0) 70%); }
-
-  /* title */
-  .title { left: 0; right: 0; top: 6px; text-align: center; font-family: 'Baloo 2'; font-weight: 800; font-size: 92px; line-height: 1; letter-spacing: 1px;
-    color: #fff6e4; -webkit-text-stroke: 9px #6e3b1f; paint-order: stroke fill;
-    text-shadow: 0 3px 0 #8a4c2a, 0 6px 0 #7a4224, 0 9px 0 #6e3b1f, 0 12px 0 #5e3119, 0 20px 18px rgba(70, 30, 10, .5); }
-  .title .hi { position: absolute; left: 0; right: 0; top: 0; -webkit-text-stroke: 0; text-shadow: none;
-    background: linear-gradient(#fffaf0 0%, #ffe9c8 52%, #ffc98f 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .title span { display: inline-block; }
-  .tag { left: 0; right: 0; bottom: 18px; text-align: center; }
-  .tag b { display: inline-block; padding: 7px 22px 8px; border-radius: 999px; font-family: 'Baloo 2'; font-weight: 700; font-size: 23px; line-height: 1; color: #6a3d22;
-    background: linear-gradient(#fff8ec, #f8e2c6); box-shadow: 0 4px 0 #d6a173, 0 8px 16px rgba(60, 30, 10, .4); }
-  .steam path { fill: none; stroke: #fff; stroke-linecap: round; stroke-width: 9; opacity: .75; }
-  .heart, .spark { filter: drop-shadow(0 3px 4px rgba(120, 50, 40, .3)); }
+  body { position: relative; background: #1d1418; font-family: 'Quicksand', sans-serif; }
+  #scene { position: absolute; left: -5px; top: 132px; image-rendering: pixelated; }
+  #fx { display: none; }
+  .head { position: absolute; left: 0; right: 0; top: 0; height: 132px; text-align: center;
+    background: linear-gradient(#2a1d2c, #1d1418); border-bottom: 2px solid #4a3346; }
+  h1 { margin: 0; padding-top: 8px; font: 400 90px/1 'Jersey 15'; color: #ffcf7a; letter-spacing: 2px;
+    text-shadow: 0 4px 0 #7a3f22, 0 8px 0 #2a1418; }
+  p { margin: 6px 0 0; font-size: 17px; font-weight: 600; color: #e7d6e6; letter-spacing: .3px; }
+  p b { color: #ffcf7a; }
+  .foot { position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background: #1d1418; }
 </style></head>
 <body>
-  <!-- window, curtains, sill -->
-  <div class="abs win">
-    <img src="../game/assets/sprites/moon.png" style="left:186px;top:20px;width:56px;transform:rotate(-15deg);filter:drop-shadow(0 0 12px rgba(255,236,170,.9))">
-    <div class="star" style="left:40px;top:40px"></div><div class="star" style="left:92px;top:22px;width:3px;height:3px"></div>
-    <div class="star" style="left:64px;top:78px;width:3px;height:3px"></div><div class="star" style="left:250px;top:96px;width:3px;height:3px"></div>
-    <div class="star" style="left:170px;top:60px;width:3px;height:3px"></div>
-    <div class="hill"></div><div class="hill b"></div>
-    <div class="bar v"></div><div class="bar h"></div>
-  </div>
-  <div class="abs sill"></div>
-  <img src="../game/assets/sprites/plant.png" style="left:168px;top:280px;width:62px">
-  <img src="../game/assets/sprites/candle.png" style="left:410px;top:290px;width:52px">
-  <div class="abs rod"></div>
-  <div class="abs curtain l"></div><div class="abs curtain r"></div>
+<div class="head"><h1>Kettle Cats</h1><p>A cozy pixel tea house run by <b>cats</b>. Sit back and let it simmer.</p></div>
+<canvas id="scene"></canvas><div id="fx"></div><div class="foot"></div>
+<script type="module">
+import { Game } from './js/logic.js';
+import { loadSprites } from './js/sprites.js';
+import { Scene } from './js/scene.js';
 
-  <!-- lanterns -->
-  <div class="abs glow" style="left:-34px;top:96px;width:170px;height:170px"></div>
-  <div class="abs glow" style="left:494px;top:96px;width:170px;height:170px"></div>
-  <div class="abs cord" style="left:50px;height:140px"></div>
-  <div class="abs cord" style="left:578px;height:140px"></div>
-  <img src="../game/assets/sprites/lantern.png" style="left:16px;top:130px;width:70px">
-  <img src="../game/assets/sprites/lantern.png" style="left:544px;top:130px;width:70px">
+const [sprites] = await Promise.all([loadSprites(), document.fonts.load('90px "Jersey 15"'), document.fonts.load('600 17px Quicksand')]);
+const g = new Game(7);
+g.coins = 1e30; g.hearts = 1e9;
+for (let i = 1; i < 4; i++) g.unlockRoom(i);
+for (const id of ['dango', 'shortcake', 'mooncake']) if (g.stations[id].level === 0) g.build(id);
+while (g.canAdopt() && g.cats.length < 6) g.adopt();
+const free = () => g.cats.filter((c) => !c.station);
+for (const id of ['dango', 'shortcake', 'mooncake']) if (!g.catOn(id) && free()[0]) g.assign(free()[0].id, id);
+for (const id of ['lantern', 'blossom', 'yarn', 'teddy']) if (g.canBuyDecor(id)) g.buyDecor(id);
+if (g.canBuyHat('ribbon')) { g.buyHat('ribbon'); g.wearHat('ribbon', g.catOn('shortcake').id); }
+g.time = 0.5 * 360 + 4.4; // dusk in the garden: lanterns lit, the moon up, dishes mid-cook
+g.coins = 0; g.hearts = 0; g.drain();
 
-  <div class="abs table"></div>
-  <div class="abs runner"></div>
-
-  <!-- outer cats sit further back (smaller) -->
-  <div class="abs shadow" style="left:-14px;top:378px;width:130px;height:26px"></div>
-  <img class="flip" src="../game/assets/sprites/cat.png" style="left:-26px;top:266px;width:128px;filter:saturate(.35) brightness(1.18)">
-  <div class="abs shadow" style="left:516px;top:378px;width:130px;height:26px"></div>
-  <img src="../game/assets/sprites/cat.png" style="left:528px;top:266px;width:128px;filter:saturate(0) brightness(.96)">
-
-  <!-- the teapot and its steam -->
-  <div class="abs shadow" style="left:220px;top:372px;width:190px;height:36px"></div>
-  <svg class="abs steam" style="left:250px;top:150px" width="130" height="110" viewBox="0 0 130 110">
-    <defs><filter id="soft"><feGaussianBlur stdDeviation="3.2"/></filter></defs>
-    <g filter="url(#soft)">
-      <path d="M40 104 C 20 84, 58 70, 38 48 S 46 16, 34 4"/>
-      <path d="M68 100 C 50 78, 88 64, 66 40 S 76 12, 66 0" style="opacity:.6"/>
-      <path d="M94 104 C 80 86, 110 72, 92 52 S 98 28, 92 16" style="opacity:.5"/>
-    </g>
-  </svg>
-  <img src="../game/assets/sprites/tea.png" style="left:218px;top:226px;width:196px;filter:drop-shadow(0 6px 8px rgba(110,40,30,.25))">
-
-  <!-- inner cats on the table, looking at the teapot -->
-  <div class="abs shadow" style="left:110px;top:386px;width:150px;height:28px"></div>
-  <img class="flip" src="../game/assets/sprites/cat.png" style="left:100px;top:256px;width:156px">
-  <div class="abs shadow" style="left:372px;top:386px;width:150px;height:28px"></div>
-  <img src="../game/assets/sprites/cat_black.png" style="left:378px;top:256px;width:156px">
-
-  <!-- pastries and cups along the front -->
-  <img src="../game/assets/sprites/croissant.png" style="left:6px;top:392px;width:84px;transform:rotate(-8deg)">
-  <img src="../game/assets/sprites/teacup.png" style="left:184px;top:372px;width:66px">
-  <img src="../game/assets/sprites/cupcake.png" style="left:82px;top:384px;width:74px">
-  <img src="../game/assets/sprites/pancakes.png" style="left:266px;top:362px;width:98px">
-  <img src="../game/assets/sprites/teacup.png" style="left:380px;top:372px;width:66px">
-  <img src="../game/assets/sprites/shortcake.png" style="left:470px;top:386px;width:78px">
-  <img src="../game/assets/sprites/dango.png" style="left:552px;top:392px;width:72px;transform:rotate(10deg)">
-
-  <!-- hearts and sparkles -->
-  <img class="heart" src="../game/assets/sprites/heart.png" style="left:186px;top:212px;width:34px;transform:rotate(-14deg)">
-  <img class="heart" src="../game/assets/sprites/heart.png" style="left:416px;top:206px;width:28px;transform:rotate(12deg)">
-  <img class="heart" src="../game/assets/sprites/heart.png" style="left:140px;top:236px;width:22px;transform:rotate(-6deg)">
-  <img class="spark" src="../game/assets/sprites/sparkles.png" style="left:556px;top:226px;width:36px">
-  <img class="spark" src="../game/assets/sprites/sparkles.png" style="left:94px;top:180px;width:34px">
-  <img class="spark" src="../game/assets/sprites/coin.png" style="left:448px;top:196px;width:30px;transform:rotate(-10deg)">
-
-  <div class="abs title">Kettle Cats<div class="hi">Kettle Cats</div></div>
-  <div class="abs tag"><b>a cozy idle tea house run by cats</b></div>
-
-<script>
-Promise.all([
-  document.fonts.load('800 92px "Baloo 2"'), document.fonts.load('700 23px "Baloo 2"'),
-  ...[...document.images].map((im) => (im.complete ? 0 : new Promise((r) => { im.onload = r; im.onerror = r; }))),
-]).then(() => document.fonts.ready).then(() => { document.body.dataset.ready = '1'; });
+const scene = new Scene(document.getElementById('scene'), sprites, document.getElementById('fx'));
+scene.fit(640, 360);
+scene.setView(3);
+for (let i = 0; i < 600; i++) { g.stepOnce(1 / 30); scene.handle(g.drain(), g); scene.update(1 / 30, g); }
+scene.draw(g);
+document.body.dataset.ready = '1';
 </script>
 </body></html>

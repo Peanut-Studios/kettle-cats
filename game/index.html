@@ -3,83 +3,83 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f6e6d2">
+<meta name="theme-color" content="#1d1418">
 <title>Kettle Cats</title>
-<link rel="icon" href="assets/sprites/face.png">
-<link rel="preload" href="assets/fonts/Baloo2.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="icon" href="assets/pixel/icon.png">
+<link rel="preload" href="assets/fonts/Jersey15.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="preload" href="assets/fonts/Quicksand.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <div id="app">
-  <header class="topbar">
-    <div class="brand"><img src="assets/sprites/face.png" alt="" class="brand-ico"><span>Kettle Cats</span></div>
-    <div class="chips">
-      <div class="chip coins" id="chipCoins" data-tip="<h4>Coins</h4>Earned by every dish your cats cook. Spend them on stations, cats and rooms.">
-        <img src="assets/sprites/coin.png" alt=""><span class="cv"><b id="coins">0</b><small><span id="rate">0</span>/s</small></span>
-      </div>
-      <div class="chip hearts" id="chipHearts" data-tip="<h4>Hearts</h4>From petting, purring cats and the gift bird. Spend them on decor and hats.">
-        <img src="assets/sprites/heart.png" alt=""><b id="hearts">0</b>
-      </div>
-      <div class="chip party" id="chipParty" data-tip="<h4>Tea Party!</h4>Every station cooks 3x as fast.">
-        <img src="assets/sprites/teacup.png" alt=""><b id="party">0s</b>
-      </div>
+  <!-- the room fills the screen; everything else floats over it -->
+  <main class="stage" id="stage">
+    <div class="scene-box" id="sceneBox">
+      <canvas id="scene" width="320" height="180"></canvas>
+      <div class="fx" id="fx"></div>
+      <div class="pop" id="pop"></div>
     </div>
-    <div class="tools">
-      <div class="saved" id="saved" data-tip="Your tea house saves itself every few seconds."><img src="assets/sprites/floppy.png" alt=""><span>Saved</span></div>
-      <button class="icon-btn" id="muteBtn" data-act="mute" data-tip="Sound on/off <kbd>M</kbd>" aria-label="Sound"><img src="assets/sprites/speaker.png" alt=""></button>
-      <button class="icon-btn" data-act="settings" data-tip="Settings and save code" aria-label="Settings"><img src="assets/sprites/gear.png" alt=""></button>
-    </div>
-  </header>
-
-  <main class="layout">
-    <section class="play" id="play">
-      <div class="play-inner" id="playInner">
-        <nav class="rooms" id="rooms"></nav>
-        <div class="stage" id="stagePanel">
-          <div class="stage-wrap" id="stageWrap">
-            <canvas id="scene" width="640" height="360"></canvas>
-            <div class="notices" id="toasts"></div>
-          </div>
-        </div>
-        <div class="goal" id="goal">
-          <img class="goal-ico" id="goalIco" src="assets/sprites/house.png" alt="">
-          <span class="goal-text" id="goalText"></span>
-          <div class="bar goal-bar"><i id="goalFill"></i></div>
-          <span class="goal-num" id="goalNum"></span>
-        </div>
-      </div>
-    </section>
-
-    <section class="side" id="side">
-      <div class="side-tabs" role="tablist">
-        <button class="side-tab on" data-tab="stations"><img src="assets/sprites/tea.png" alt=""><span>Stations</span><i class="dot"></i></button>
-        <button class="side-tab" data-tab="cats"><img src="assets/sprites/paws.png" alt=""><span>Cats</span><i class="dot"></i></button>
-        <button class="side-tab" data-tab="decor"><img src="assets/sprites/couch.png" alt=""><span>Decor</span><i class="dot"></i></button>
-        <button class="side-tab" data-tab="hats"><img src="assets/sprites/tophat.png" alt=""><span>Hats</span><i class="dot"></i></button>
-      </div>
-      <div class="side-body panel">
-        <div class="pane on" id="pane-stations">
-          <div class="pane-h">
-            <div class="ph-title"><img id="roomIco" src="assets/sprites/tea.png" alt=""><span id="roomName">Kitchen Nook</span></div>
-            <div class="mult" role="group" aria-label="Buy amount">
-              <button class="mult-btn on" data-act="mult" data-mult="1">x1</button><button class="mult-btn" data-act="mult" data-mult="10">x10</button><button class="mult-btn" data-act="mult" data-mult="max">Max</button>
-            </div>
-          </div>
-          <div class="stations" id="stations"></div>
-        </div>
-        <div class="pane" id="pane-cats"></div>
-        <div class="pane" id="pane-decor"></div>
-        <div class="pane" id="pane-hats"></div>
-      </div>
-      <div class="side-foot">Tap a cat to pet it · a purring cat cooks twice as fast</div>
-    </section>
   </main>
+
+  <div class="hud hud-tl">
+    <div class="chip coins" id="chipCoins" data-tip="<h4>Coins</h4>Earned by every dish your cats cook. Spend them on stations, cats and rooms.">
+      <i class="px-ico coin"></i><span class="cv"><b id="coins">0</b><small><span id="rate">0</span>/s</small></span>
+    </div>
+    <div class="chip hearts" id="chipHearts" data-tip="<h4>Hearts</h4>From petting, purring cats and the gift bird. Spend them on decor and hats.">
+      <i class="px-ico heart"></i><b id="hearts">0</b>
+    </div>
+    <div class="chip party" id="chipParty" data-tip="<h4>Tea Party!</h4>Every station cooks 3x as fast."><span class="pt">Tea party</span><b id="party">0s</b></div>
+  </div>
+
+  <div class="hud hud-tc">
+    <div class="goal" id="goal">
+      <span class="goal-text" id="goalText"></span>
+      <div class="bar goal-bar"><i id="goalFill"></i></div>
+      <span class="goal-num" id="goalNum"></span>
+    </div>
+    <div class="notices" id="toasts"></div>
+  </div>
+
+  <div class="hud hud-tr">
+    <div class="saved" id="saved" data-tip="Your tea house saves itself every few seconds."><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2h8l2 2v10H3z M5 2v4h5V2 M5 9h6v5H5z" fill="none" stroke="currentColor" stroke-width="1.5"/></svg><span>Saved</span></div>
+    <button class="icon-btn" id="muteBtn" data-act="mute" data-tip="Sound on/off <kbd>M</kbd>" aria-label="Sound"><svg class="on-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3v10l-4-3H2z" fill="currentColor"/><path d="M11 5.5c1 .8 1 4.2 0 5M12.8 4c2 1.6 2 6.4 0 8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg><svg class="off-ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3v10l-4-3H2z" fill="currentColor"/><path d="M11 6l4 4M15 6l-4 4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
+    <button class="icon-btn" data-act="settings" data-tip="Settings and save code" aria-label="Settings"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="5" cy="4" r="1.6" fill="currentColor"/><circle cx="11" cy="8" r="1.6" fill="currentColor"/><circle cx="7" cy="12" r="1.6" fill="currentColor"/></svg></button>
+  </div>
+
+  <nav class="dock" id="dock">
+    <div class="room-nav">
+      <button class="nav-btn" data-act="step" data-dir="-1" aria-label="Previous room">&#9664;</button>
+      <div class="room-label"><span class="rn" id="roomName">Kitchen Nook</span><span class="pips" id="pips"></span></div>
+      <button class="nav-btn" data-act="step" data-dir="1" aria-label="Next room">&#9654;</button>
+      <span id="unlock"></span>
+    </div>
+    <span class="dock-sep"></span>
+    <button class="dock-btn" data-tab="stations"><i class="px-ico stations"></i><span>Stations</span><i class="dot"></i></button>
+    <button class="dock-btn" data-tab="cats"><i class="px-ico cats"></i><span>Cats</span><i class="dot"></i></button>
+    <button class="dock-btn" data-tab="decor"><i class="px-ico decor"></i><span>Decor</span><i class="dot"></i></button>
+    <button class="dock-btn" data-tab="hats"><i class="px-ico hats"></i><span>Hats</span><i class="dot"></i></button>
+  </nav>
+
+  <aside class="sheet" id="sheet" aria-hidden="true">
+    <header class="sheet-h">
+      <h2 id="sheetTitle">Stations</h2>
+      <div class="mult" id="multBox" role="group" aria-label="Buy amount">
+        <button class="mult-btn on" data-act="mult" data-mult="1">x1</button><button class="mult-btn" data-act="mult" data-mult="10">x10</button><button class="mult-btn" data-act="mult" data-mult="max">Max</button>
+      </div>
+      <button class="x-btn" data-act="close-sheet" aria-label="Close">&times;</button>
+    </header>
+    <div class="sheet-body">
+      <div class="pane on" id="pane-stations"><div class="sub" id="stationsSub"></div><div class="stations" id="stations"></div></div>
+      <div class="pane" id="pane-cats"></div>
+      <div class="pane" id="pane-decor"></div>
+      <div class="pane" id="pane-hats"></div>
+    </div>
+  </aside>
 </div>
 
 <div class="modal" id="modal"><div class="modal-card" id="modalCard"></div></div>
 <div class="tip" id="tip"></div>
-<div class="loading" id="loading"><img src="assets/sprites/face.png" alt=""><span>Warming the kettle…</span></div>
+<div class="loading" id="loading"><span>Warming the kettle…</span></div>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

@@ -12,13 +12,14 @@ This repo is one small game made from the studio web template (`MiBingy/web-game
 - Keep the rules pure and runnable in Node (`data.js`, `logic.js`: no DOM). Drawing lives in `scene.js`, the page in `index.html` and `main.js`. Split `main.js` (for example a `ui.js`) once it grows past ~300 lines.
 - `window.__pw` exposes the game for the browser smoke test. Keep it working.
 
-## Look (this game: soft 3D toy diorama, NOT pixel art; z asked for a distinct style per game)
-- The play area is a 640x360 logical canvas drawn crisp at the device pixel ratio (smoothing on), scaled to fit. Rooms are drawn in code in a soft-clay style (warm gradients, rounded shapes, soft shadows, light pools); cats, dishes, decor, hats and icons are Microsoft Fluent Emoji 3D PNGs (MIT, `tools/import_art.py`).
-- The interface is crisp HTML and CSS: cream and latte "clay" panels with soft shadows and rounded corners, squishy buttons, Baloo 2 for headings and buttons, Quicksand for text, toasts, tooltips, modals, small animations. The quality bar is still the Relic Road artifact.
-- Cats face their station: `FACING` in `data.js` says which way each sprite looks, draw with `drawSprite(..., want)` (canvas) or CSS `scaleX(-1)` (UI). Coats are per-pixel tints of the two cat sprites (`COATS` in `data.js`).
-- Colors: the `:root` variables in `style.css`, plus `THEME` and each room's `theme` in `data.js`.
-- Sound: Web Audio synthesized at the moment of the action (`audio.js`), no audio files, nothing that can lag.
-- Every asset not made in this repo gets a line in `CREDITS.md` with its source and license. No asset without a known license.
+## Look (this game: cozy lofi pixel art; z asked for it on 2026-12-22)
+- The room fills the screen: a 320x180 pixel canvas in a 3/4 top-down LPC-style diorama, drawn without smoothing at the largest whole-number scale (4x at 1280x720), the border filled with the room's dark frame colour. Lofi mood: lamplight pools, a window or sky by time of day, rain, a night colour grade, kept calm.
+- Real pixel art only (z dislikes script-drawn sprites): LPC packs, Pixelandbeans furniture and CC0 food, cut into `game/assets/pixel/` by `tools/import_pixel_art.py`. Cats are the LPC cats; extra coats are palette swaps. Every source is in `CREDITS.md` (share-alike marked) and `docs/credits/`.
+- The interface is crisp HTML and CSS over the scene and stays calm: coin and heart chips, a slim goal pill, one notice at a time, a bottom dock (rooms, Stations, Cats, Decor, Hats) whose sheets slide in, station cards from clicking a station. Jersey 15 (pixel font) for headings and numbers, Quicksand for text. Text is never low-resolution.
+- Cats face their station: `FACING` in `data.js` and the room layouts; the playtest checks it. Confirm by eye on screenshots.
+- Keep it light on the CPU: the scene draws at 15 fps when calm and 30 when something moves, static layers are cached (`node tools/cpu_check.mjs mute`).
+- Sound: Web Audio, made at the moment of the action (`audio.js`), lofi music from buffers rendered once; nothing that can lag. `node tools/audio_check.mjs` checks levels and latency.
+- Colors: the `:root` variables in `style.css`, plus each room's palette in `rooms.js`.
 - `docs/ARCHITECTURE.md` is the contract between modules. Change it together with the code.
 
 ## Done means
