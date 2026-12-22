@@ -3,13 +3,11 @@
 import { ATLAS } from './atlas.js';
 
 export const $ = (id) => document.getElementById(id);
-export const SPR = (id) => `assets/sprites/${id}.png`;
-export const img = (id, cls = '') => `<img src="${SPR(id)}" alt=""${cls ? ` class="${cls}"` : ''}>`;
 // A pixel sprite from the atlas, drawn crisp at a whole scale s (CSS background, pixelated).
 const ATLAS_W = 512;
 export function pix(id, s = 2, cls = '') {
   const r = ATLAS[id];
-  if (!r) return img(id, cls);
+  if (!r) return '';
   return `<i class="px ${cls}" style="width:${r[2] * s}px;height:${r[3] * s}px;background-position:-${r[0] * s}px -${r[1] * s}px;background-size:${ATLAS_W * s}px auto"></i>`;
 }
 export const coin = (n) => `${pix('coin', 2, 'ci')}${n}`;

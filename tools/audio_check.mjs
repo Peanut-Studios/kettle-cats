@@ -3,7 +3,11 @@
 // 100 ms in dBFS and fails if a sound is silent (< -30 dBFS peak) or clips (> 0 dBFS), or if
 // effects drift more than 8 dB apart in loudness. Then it clicks the page (a real gesture),
 // plays every sound on the live AudioContext and checks each one starts at ctx.currentTime.
-// Usage: node tools/audio_check.mjs
+// The music is also checked for variety (a 20 minute arrangement), for every stem being audible,
+// and for lightness: live, it only starts pre-rendered buffer sources (no oscillators), a few a second.
+// Usage: node tools/audio_check.mjs            (the checks)
+//        node tools/audio_check.mjs --wav out.wav [seconds]   (a mono 16-bit WAV of the music + rain, for listening)
+import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { serve } from './serve.mjs';
 
@@ -15,6 +19,15 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 await page.goto(`http://127.0.0.1:${server.address().port}/tools/audio_check.html`);
 await page.waitForSelector('body[data-ready="1"]');
+
+const wavAt = process.argv.indexOf('--wav');
+if (wavAt > 0) {
+  const file = process.argv[wavAt + 1]; const seconds = Number(process.argv[wavAt + 2]) || 60;
+  const { b64, gainDb } = await page.evaluate(([sec]) => window.wav(sec, { rain: true }), [seconds]);
+  fs.writeFileSync(file, Buffer.from(b64, 'base64'));
+  console.log(`wrote ${file}: ${seconds} s of music + rain, mono 16-bit, ${(fs.statSync(file).size / 1e6).toFixed(1)} MB (normalized +${gainDb.toFixed(1)} dB for listening)`);
+  await browser.close(); server.close(); process.exit(0);
+}
 
 let fail = 0;
 const bad = (msg) => { console.log(`FAIL ${msg}`); fail++; };
@@ -49,6 +62,25 @@ for (const name of ['music', 'rain']) {
   const avgFx = sts.reduce((a, b) => a + b, 0) / sts.length;
   if (name === 'music' && r.rms > avgFx - 10) bad(`music too loud next to the effects (${r.rms.toFixed(1)} vs effects ${avgFx.toFixed(1)})`);
 }
+{
+  const r = await page.evaluate(() => window.measure('music', { rain: true }, { seconds: 45 }));
+  console.log(`${'music+rain'.padEnd(12)} ${f(r.peak)}  ${f(r.rms)}  ${f(r.st)}     ${r.dur.toFixed(2)} s`);
+  if (r.peak > 0) bad('music with rain clips');
+}
+// Every part of the lofi bed is there (45 s reaches the first melody section).
+for (const solo of ['keys', 'bass', 'drums', 'hats', 'lead', 'vinyl']) {
+  const r = await page.evaluate(([o]) => window.measure('music', { solo: o }, { seconds: 45 }), [solo]);
+  console.log(`  ${solo.padEnd(10)} ${f(r.peak)}  ${f(r.rms)}  ${f(r.st)}`);
+  if (r.peak < -50) bad(`music stem ${solo} is silent`);
+  if (r.peak > 0) bad(`music stem ${solo} clips`);
+}
+// A 20 minute session does not loop the same thing.
+const plan = await page.evaluate(() => window.musicPlan(20, 7));
+console.log(`music plan, 20 min: ${plan.tunes} tunes, ${plan.progressions} progressions, ${plan.keys} keys, ${plan.tempos} tempos, ${plan.leads} lead sounds, ${(plan.drumlessShare * 100).toFixed(0)}% of bars without drums`);
+if (plan.tunes < 6) bad('fewer than 6 tunes in 20 minutes');
+if (plan.progressions < 4) bad('fewer than 4 chord progressions in 20 minutes');
+if (plan.keys < 3 || plan.tempos < 3) bad('music keys or tempos do not vary');
+if (plan.drumlessShare < 0.1 || plan.drumlessShare > 0.5) bad(`drumless share ${(plan.drumlessShare * 100).toFixed(0)}% outside 10-50%`);
 
 // Live latency: a real click unlocks, then every play() must start its first node at currentTime.
 await page.click('#unlock');
@@ -88,15 +120,18 @@ const extra = await page.evaluate(async () => {
   window.__starts.length = 0;
   await new Promise((r) => setTimeout(r, 2500));
   const music = window.__starts.length;
+  const oscs = window.__starts.filter((s) => s.type !== 'AudioBufferSourceNode').length;
   window.audio.setVolume(0.55); window.audio.setMuted(true);
   const saved = JSON.parse(localStorage.getItem('kettle-cats.audio'));
   window.__starts.length = 0; window.audio.play('coin', { force: true });
   const mutedNodes = window.__starts.length;
   window.audio.setMuted(false); window.audio.setVolume(0.8);
-  return { music, saved, mutedNodes };
+  return { music, oscs, saved, mutedNodes };
 });
-console.log(`music: ${extra.music} notes scheduled in 2.5 s; settings saved: ${JSON.stringify(extra.saved)}; play() while muted started ${extra.mutedNodes} nodes`);
+console.log(`music: ${extra.music} notes scheduled in 2.5 s (${extra.oscs} oscillators); settings saved: ${JSON.stringify(extra.saved)}; play() while muted started ${extra.mutedNodes} nodes`);
 if (extra.music < 5) bad('music did not start after unlock');
+if (extra.oscs > 0) bad('music started oscillators (it should only play pre-rendered buffers)');
+if (extra.music / 2.5 > 40) bad(`music starts ${(extra.music / 2.5).toFixed(0)} sources a second (max 40)`);
 if (!extra.saved || extra.saved.volume !== 0.55 || extra.saved.muted !== true) bad('audio settings not saved to localStorage');
 if (extra.mutedNodes) bad('muted play() still made sound');
 

@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <!-- itch.io cover, 630x500. Rendered by tools/cover.mjs to itch/cover.png.
-     The real game scene (game/js/scene.js) of the Kitchen Nook at dusk, drawn at 2x with the
-     game's own pixel art, under the title. Cats stand beside their stations facing them,
+     The real game scene (game/js/scene.js) of the Moon Garden at dusk (moon, paper lanterns,
+     blossoms), drawn at 2x with the game's own pixel art, under the title. Cats stand beside their stations facing them,
      exactly as in the game (FACING in data.js). -->
 <base href="../game/">
 <style>
@@ -31,19 +31,20 @@ import { Scene } from './js/scene.js';
 
 const [sprites] = await Promise.all([loadSprites(), document.fonts.load('90px "Jersey 15"'), document.fonts.load('600 17px Quicksand')]);
 const g = new Game(7);
-g.coins = 1e9; g.hearts = 1e4;
-for (const id of ['bread', 'pancakes']) g.build(id);
-while (g.canAdopt() && g.cats.length < 5) g.adopt();
+g.coins = 1e30; g.hearts = 1e9;
+for (let i = 1; i < 4; i++) g.unlockRoom(i);
+for (const id of ['dango', 'shortcake', 'mooncake']) if (g.stations[id].level === 0) g.build(id);
+while (g.canAdopt() && g.cats.length < 6) g.adopt();
 const free = () => g.cats.filter((c) => !c.station);
-for (const id of ['tea', 'bread', 'pancakes']) if (!g.catOn(id) && free()[0]) g.assign(free()[0].id, id);
-for (const id of ['plant', 'clock', 'candle', 'picture']) if (g.canBuyDecor(id)) g.buyDecor(id);
-if (g.canBuyHat('ribbon')) { g.buyHat('ribbon'); g.wearHat('ribbon', g.cats[0].id); }
-g.time = 0.5 * 360; // early evening: lamps on, the last light in the window
+for (const id of ['dango', 'shortcake', 'mooncake']) if (!g.catOn(id) && free()[0]) g.assign(free()[0].id, id);
+for (const id of ['lantern', 'blossom', 'yarn', 'teddy']) if (g.canBuyDecor(id)) g.buyDecor(id);
+if (g.canBuyHat('ribbon')) { g.buyHat('ribbon'); g.wearHat('ribbon', g.catOn('shortcake').id); }
+g.time = 0.5 * 360 + 4.4; // dusk in the garden: lanterns lit, the moon up, dishes mid-cook
 g.coins = 0; g.hearts = 0; g.drain();
 
 const scene = new Scene(document.getElementById('scene'), sprites, document.getElementById('fx'));
 scene.fit(640, 360);
-scene.setView(0);
+scene.setView(3);
 for (let i = 0; i < 600; i++) { g.stepOnce(1 / 30); scene.handle(g.drain(), g); scene.update(1 / 30, g); }
 scene.draw(g);
 document.body.dataset.ready = '1';

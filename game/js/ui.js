@@ -7,7 +7,7 @@ import {
 } from './data.js';
 import { friendLevel } from './logic.js';
 import {
-  $, pix, img, coin, heart, esc, setText, setHTML, setWidth, setDisabled, toggle, pulse, toast, banner,
+  $, pix, coin, heart, esc, setText, setHTML, setWidth, setDisabled, toggle, pulse, toast, banner,
 } from './ui-kit.js';
 import { ATLAS } from './atlas.js';
 
@@ -16,9 +16,14 @@ const LOCK = '<svg class="lock" viewBox="0 0 16 16" aria-hidden="true"><path d="
 const TITLES = { stations: 'Stations', cats: 'Cats', decor: 'Decor', hats: 'Hats' };
 const pct = (x) => `${Math.round(x * 100)}%`;
 // Icons are the scene's own pixel sprites (data.js `sprite` ids in ATLAS); big ones at 1x.
-// Decor of rooms 2-4 still falls back to its Fluent picture until those rooms are pixel art.
+// A decor piece too big for its tile (the cherry tree) has a crop of itself, `icon_<id>`.
 export const stIcon = (s, k = 2) => pix(s.sprite, ATLAS[s.sprite][2] > 20 ? 1 : k);
-const decorIcon = (d) => (ATLAS[d.sprite] ? pix(d.sprite, ATLAS[d.sprite][3] > 40 ? 1 : 2) : img(d.sprite, 'spr'));
+const decorIcon = (d) => {
+  const id = ATLAS[`icon_${d.id}`] ? `icon_${d.id}` : d.sprite;
+  const r = ATLAS[id];
+  const k = [3, 2].find((n) => r[3] * n <= 66 && r[2] * n <= 128) || 1;
+  return pix(id, k);
+};
 const hatIcon = (h, k = 3) => pix(h.sprite, k);
 
 export class UI {

@@ -117,7 +117,7 @@ export const DECOR = [
   { id: 'basket', room: 2, slot: 1, name: 'Picnic Basket', sprite: 'basket', hearts: 180, cozy: 7 },
   { id: 'mushroom', room: 2, slot: 2, name: 'Toadstool Stool', sprite: 'mushroom', hearts: 200, cozy: 8 },
   { id: 'sunflower', room: 2, slot: 3, name: 'Sunflowers', sprite: 'sunflower', hearts: 220, cozy: 8 },
-  { id: 'lantern', room: 3, slot: 0, name: 'Paper Lantern', sprite: 'lantern', hearts: 220, cozy: 9 },
+  { id: 'lantern', room: 3, slot: 0, name: 'Paper Lantern', sprite: 'paper_lantern', hearts: 220, cozy: 9 },
   { id: 'blossom', room: 3, slot: 1, name: 'Cherry Blossom', sprite: 'blossom', hearts: 240, cozy: 10 },
   { id: 'yarn', room: 3, slot: 2, name: 'Yarn Basket', sprite: 'yarn', hearts: 260, cozy: 11 },
   { id: 'teddy', room: 3, slot: 3, name: 'Old Teddy', sprite: 'teddy', hearts: 280, cozy: 12 },

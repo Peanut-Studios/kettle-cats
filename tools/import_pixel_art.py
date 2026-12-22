@@ -24,6 +24,17 @@ Sources (path under SRC -> where it came from):
   oga/dl/warm_eclectic.png             https://opengameart.org/content/warm-eclectic-bedroom-furniture-set Pixelandbeans, CC-BY 4.0
   oga2/teapot.png                      https://opengameart.org/content/teapot-32x32-different-sizes-and-projections  twiswist, CC0
   sc/Sprite Catalog/.../<id>.png       https://github.com/256Arts/Sprite-Catalog (artist per sprite below), CC0 / CC BY
+  oga3/lpc-upholstery/upholstery-recolors.png  https://opengameart.org/content/lpc-upholstery            bluecarrot16 et al., CC-BY 3.0 (multi-licensed)
+  oga3/decoration_medieval/*.png       https://opengameart.org/content/lpc-medieval-village-decorations  bluecarrot16 et al., CC-BY-SA 3.0
+  oga3/lpc-flowers-plants-fungi-wood/plants.png https://opengameart.org/content/lpc-flowers-plants-fungi-wood  bluecarrot16 et al., CC-BY-SA 3.0
+  oga3/lpc-fruit-trees/fruit-trees.png https://opengameart.org/content/lpc-fruit-trees          bluecarrot16, Joshua Taylor, cynicmusic, CC-BY-SA 3.0
+  oga3/lpc-terrains/terrain-v7.png     https://opengameart.org/content/lpc-terrains             bluecarrot16 et al., CC-BY-SA 3.0
+  oga3/LPC_city_outside/city_outside.png https://opengameart.org/content/lpc-city-outside       Reemax, CC-BY-SA 3.0
+  oga3/lpc-tailor/tailor.png           https://opengameart.org/content/lpc-tailor               bluecarrot16, CC-BY 3.0 (multi-licensed)
+  oga3/cute-food/food_sprites.png      https://opengameart.org/content/cute-food-sprites        cwendeku, CC0
+  oga3/food16/<name>.png               https://opengameart.org/content/16x16-food               ARoachIFoundOnMyPillow, CC0
+  oga/dl/x-cats/Cats/Cat Stuff/Bell.png https://opengameart.org/content/cats-pixel-art          peony, CC-BY 4.0 (16x16 stored at 10x; shrunk back)
+  oga3/rod/fishing_rod.png             https://opengameart.org/content/fishing-pole-in-calciumtrices-style  soreCactus, CC-BY 3.0
 """
 import json
 import os
@@ -49,7 +60,22 @@ FILES = {
     'WE': 'oga/dl/warm_eclectic.png',
     'TP': 'oga2/teapot.png',
     'CAT': 'oga/dl/cat_0.png',
+    # phase 2 (rooms 2-4, dishes, decor)
+    'UR': 'oga3/lpc-upholstery/upholstery-recolors.png',
+    'MV': 'oga3/decoration_medieval/decorations-medieval.png',
+    'FM': 'oga3/decoration_medieval/fence_medieval.png',
+    'PL': 'oga3/lpc-flowers-plants-fungi-wood/plants.png',
+    'FT': 'oga3/lpc-fruit-trees/fruit-trees.png',
+    'TE': 'oga3/lpc-terrains/terrain-v7.png',
+    'CO': 'oga3/LPC_city_outside/city_outside.png',
+    'TL': 'oga3/lpc-tailor/tailor.png',
+    'CFS': 'oga3/cute-food/food_sprites.png',
+    'ROD': 'oga3/rod/fishing_rod.png',
 }
+F16 = 'oga3/food16/{0}.png'  # "16x16 Food" by ARoachIFoundOnMyPillow, by file name
+PEONY = 'oga/dl/x-cats/Cats/Cat Stuff/{0}.png'  # "Cats - Pixel Art" by peony: 16x16 drawn at 10x
+# the wood of the timber shop window (walls.png): every other pixel in its box is glass
+TIMBER = [(157, 102, 57), (97, 48, 37), (143, 80, 48), (170, 133, 80), (174, 118, 75), (67, 38, 36)]
 SC = 'sc/Sprite Catalog/Assets.xcassets/Sprites/{0}.imageset/{0}.png'  # Sprite Catalog by id
 
 # id: (source, x, y, w, h, options). Cuts are trimmed to their opaque box unless 'keep' is set
@@ -58,10 +84,7 @@ CUTS = {
     # ---- room shell (tiles) ----
     'wall_kitchen': ('WL', 0, 1408, 32, 32, {'keep': 1}),      # warm tan sprig wallpaper
     'wall_bakery': ('WL', 128, 1408, 32, 32, {'keep': 1}),     # cream wallpaper, rose dots
-    'wall_river': ('WL', 0, 1024, 32, 32, {'keep': 1}),        # blue panels
-    'wall_garden': ('WL', 256, 1600, 32, 32, {'keep': 1}),     # green sprig wallpaper
     'wainscot': ('WL', 256, 1664, 32, 32, {'keep': 1}),        # dark wood panel rail
-    'wainscot_low': ('WL', 256, 1920, 32, 32, {'keep': 1}),    # dark wood planks
     'floor': ('FL', 0, 1184, 32, 32, {'keep': 1}),             # warm wide wood planks
     'window': ('WL', 768, 1408, 64, 64, {'keep': 1, 'glass': 1}),  # arched lattice window
     # ---- stations ----
@@ -70,7 +93,6 @@ CUTS = {
     'oven': ('TC', 238, 60, 70, 98, {'clear': [(290, 60, 20, 40)]}),                     # brick bread oven
     'ctr_stove_top': ('IN', 128, 96, 32, 32, {'keep': 1}),   # counter with burners (pancakes)
     'ctr_oven': ('IN', 128, 128, 32, 32, {'keep': 1}),
-    'ctr_top': ('IN', 96, 96, 32, 32, {'keep': 1}),
     'ctr_front': ('IN', 64, 128, 32, 32, {'keep': 1}),
     'ctr_sink_top': ('IN', 64, 96, 32, 32, {'keep': 1}),
     'fire_0': ('IN', 192, 160, 32, 32, {'keep': 1}),         # oven with fire (3 frames)
@@ -79,9 +101,6 @@ CUTS = {
     'ovenfire_0': ('TC', 96, 160, 32, 26, {}),             # log fire in the bread oven (2 frames)
     'ovenfire_1': ('TC', 128, 160, 32, 26, {}),
     # ---- furniture and decor ----
-    'logs': ('TC', 228, 2, 58, 60, {}),
-    'shelf_plates': ('HI', 480, 118, 32, 66, {}),
-    'shelf_books': ('HI', 416, 118, 32, 66, {}),
     'lamp': ('HI', 352, 190, 32, 42, {}),
     'plant': ('HI', 224, 224, 32, 64, {}),                  # Potted Fern
     'clock_0': ('IN', 32, 320, 32, 32, {}),                 # Mantel Clock (pendulum frames)
@@ -92,38 +111,107 @@ CUTS = {
     'candles_2': ('TD', 32, 410, 32, 38, {}),
     'painting': ('WE', 126, 68, 52, 44, {}),                # Meadow Painting
     'rug': ('CC', 240, 0, 76, 64, {}),
-    'hanging_plant': ('CC', 86, 0, 28, 52, {}),
+    'hanging_plant': ('CC', 86, 0, 21, 52, {}),
     'herbs': ('TD', 0, 900, 32, 44, {}),
     'herbs2': ('TD', 128, 900, 32, 44, {}),
     'lantern': ('IN', 352, 0, 32, 32, {}),
-    'plates': ('IN', 224, 64, 32, 32, {}),
     'cat_icon': ('CAT', 128, 0, 32, 32, {}),                # golden LPC cat, for the UI
-    'cat_nap': ('CAT', 128 + 96, 0, 32, 32, {}),
     # ---- dishes (pop up when a dish is done) ----
     'dish_tea': ('TP', 64, 32, 32, 32, {}),
     'dish_bread': ('TD', 160, 800, 32, 32, {}),
     'dish_pancakes': ('SC:nojp3x', 0, 0, 16, 16, {}),
     'dish_croissant': ('TD', 224, 800, 32, 32, {}),
-    'dish_pie': ('SC:0w0nd3', 0, 0, 16, 16, {}),
-    'dish_cupcake': ('SC:c8di3f', 0, 0, 16, 16, {}),
+    'dish_pie': ('F16:pie_cherry_whole', 0, 0, 16, 16, {}),
+    'dish_cupcake': ('CFS', 32, 32, 16, 16, {}),
     'dish_fish': ('TD', 288, 864, 32, 32, {}),
-    'dish_dumpling': ('SC:otsp7e', 0, 0, 16, 16, {}),
+    'dish_dumpling': ('SC:92uira', 0, 0, 32, 32, {}),
     'dish_noodles': ('SC:8m2uhp', 0, 0, 16, 16, {}),
-    'dish_dango': ('SC:y0e0zj', 0, 0, 16, 16, {}),
-    'dish_shortcake': ('SC:7ap3z1', 0, 0, 16, 16, {}),
-    'dish_mooncake': ('SC:pxroir', 0, 0, 16, 16, {}),
+    'dish_dango': ('F16:dango', 0, 0, 16, 16, {}),
+    'dish_shortcake': ('SC:x5kamo', 0, 0, 32, 32, {}),
+    'dish_mooncake': ('F16:moon_cake', 0, 0, 16, 16, {}),
+    # ---- phase 2: Bakery Window ----
+    'floor_bakery': ('FL', 384, 1184, 32, 32, {'keep': 1}),   # warm parquet
+    'shopwin': ('WL', 640, 1408, 128, 96, {'keep': 1, 'frame': TIMBER}),  # timber shop window
+    'valance': ('UR', 0, 480, 96, 32, {}),                    # rose swag over the window
+    'curtain_l': ('UR', 224, 480, 32, 96, {}),
+    'curtain_r': ('UR', 192, 480, 32, 96, {}),
+    'tier': ('MV', 288, 968, 64, 56, {}),                     # two-tier market rack (croissants)
+    'counter_dark': ('HI', 96, 0, 96, 64, {}),                # shop counter (cupcakes)
+    'pietable': ('TF', 192, 192, 96, 64, {}),                 # long table (pies cool on it)
+    'logs_small': ('TC', 128, 16, 34, 50, {}),                # kitchen: firewood by the stove
+    'streetlamp': ('CO', 672, 320, 32, 96, {}),
+    'trough': ('MV', 416, 608, 96, 32, {}),
+    'flowers_r': ('PL', 96, 160, 32, 32, {}),
+    'flowers_y': ('PL', 32, 160, 32, 32, {}),
+    'couch': ('UR', 192, 640, 64, 32, {}),                    # Reading Couch
+    'books': ('WE', 80, 0, 48, 64, {}),                       # Recipe Books (bookcase)
+    'bell': ('PEONY:Bell', 0, 0, 160, 160, {'div': 10}),      # Counter Bell
+    # ---- Riverside Deck ----
+    'deck': ('FL', 224, 1152, 32, 32, {'keep': 1}),          # weathered deck planks
+    'water': ('TE', 192, 1920, 32, 32, {'keep': 1}),
+    'grass': ('TE', 288, 1856, 32, 32, {'keep': 1}),
+    'grass_fl': ('TE', 608, 1824, 32, 32, {'keep': 1}),
+    'fence': ('FM', 0, 0, 96, 32, {}),                        # deck rail
+    'boat': ('CO', 544, 512, 96, 40, {}),
+    'reeds': ('PL', 32, 416, 64, 64, {}),
+    'lilies': ('PL', 0, 480, 96, 32, {}),
+    'tree_round': ('PL', 320, 960, 64, 64, {}),
+    'shrub_a': ('PL', 418, 870, 28, 22, {}),                  # low shrubs and a slim tree for the far bank
+    'shrub_b': ('PL', 448, 866, 32, 26, {}),
+    'shrub_c': ('PL', 480, 864, 32, 28, {}),
+    'tree_slim': ('PL', 390, 830, 22, 50, {}),
+    'hedge': ('PL', 448, 896, 64, 32, {}),
+    'bush': ('PL', 448, 832, 64, 32, {}),
+    'grill_0': ('TC', 128, 192, 32, 32, {}),                  # fire on an iron grill (2 frames)
+    'grill_1': ('TC', 160, 192, 32, 32, {}),
+    'firepit': ('MV', 416, 416, 32, 32, {}),
+    'stockpot_0': ('TC', 0, 320, 32, 32, {}),                 # steaming pot (3 frames)
+    'stockpot_1': ('TC', 32, 320, 32, 32, {}),
+    'stockpot_2': ('TC', 64, 320, 32, 32, {}),
+    'brickring_0': ('TC', 64, 480, 64, 32, {}),               # brick fire ring (2 frames)
+    'brickring_1': ('TC', 128, 480, 64, 32, {}),
+    'pot_big': ('TC', 64, 416, 64, 62, {}),                   # big pot (sits on a brick fire ring)
+    'fishing': ('ROD', 0, 0, 64, 64, {}),                     # Fishing Rod
+    'basket': ('SC:xlf4f5', 0, 0, 32, 32, {}),                # Picnic Basket
+    'mushroom': ('PL', 64, 736, 32, 32, {}),                  # Toadstool Stool
+    'sunflowers': ('PL', 128, 160, 32, 32, {}),
+    'sunflower_big': ('PL', 128, 192, 32, 32, {}),
+    # ---- Moon Garden ----
+    'blossom': ('FT', 288, 528, 96, 128, {}),                 # Cherry Blossom (tree)
+    'icon_blossom': ('FT', 288, 528, 96, 46, {}),             # ... its crown, for the Decor sheet
+    'pinkbush': ('PL', 64, 256, 64, 32, {}),
+    'petals': ('PL', 64, 192, 64, 32, {}),
+    'stonewall': ('FM', 192, 192, 96, 32, {}),
+    'rope': ('FM', 384, 0, 96, 40, {}),
+    'paper_lantern_s': ('SC:j4b7u3', 0, 0, 16, 16, {}),
+    'icon_lantern': ('SC:j4b7u3', 0, 0, 16, 16, {}),    # ... alone, for the Decor sheet
+    'signpost': ('MV', 352, 0, 32, 64, {}),
+    'round_table': ('TF', 320, 192, 64, 64, {}),
+    'stonestove': ('TC', 330, 70, 80, 70, {}),                 # squat stone oven (Mooncake Oven)
+    'yarn_basket': ('TL', 32, 384, 32, 32, {}),
+    'yarn_balls': ('TL', 0, 416, 32, 32, {}),
+    'teddy': ('SC:0yvqu8', 0, 0, 32, 32, {}),                 # Old Teddy
+    'stone_a': ('TE', 0, 1696, 32, 32, {}),
+    'stone_b': ('TE', 32, 1696, 32, 32, {}),
 }
 
 # Sprite Catalog sprites used (id: name, artist, licence) -> CREDITS.md
 SC_USED = {
     'nojp3x': ('Pancakes', 'SciGho', 'CC BY'),
-    '0w0nd3': ('Pie', "Alex's Assets", 'CC0'),
-    'c8di3f': ('Muffin', 'SciGho', 'CC BY'),
-    'otsp7e': ('Fortune Cookie', 'Pixel-Boy & AAA', 'CC0'),
     '8m2uhp': ('Noodle Bowl', 'Pixel-Boy & AAA', 'CC0'),
-    'y0e0zj': ('Cookie', 'Gentile Cat Studio', 'CC0'),
-    '7ap3z1': ('Cake Slice', 'bart', 'CC0'),
-    'pxroir': ('Cookie', 'Henry Software', 'CC0'),
+    '92uira': ('Dumplings 2', 'Ghostpixxells', 'CC0'),
+    'x5kamo': ('Cake', 'Ghostpixxells', 'CC0'),
+    'xlf4f5': ('Basket', 'Matt Firth (cheekyinkling)', 'CC BY'),
+    'j4b7u3': ('Lantern', 'Franuka', 'CC BY'),
+    '0yvqu8': ('Teady Bear', 'Caz Wolf', 'CC BY'),
+}
+
+# Pieces put together from the cuts above (id: [(cut, x, y), ...], drawn in order).
+COMPOSE = {
+    'tulip': [('trough', 0, 18), ('flowers_r', 6, 2), ('flowers_y', 30, 1), ('flowers_r', 52, 3)],   # Window Tulips
+    'sunflower': [('trough', 0, 34), ('sunflower_big', 8, 4), ('sunflowers', 26, 14), ('sunflower_big', 46, 2)],  # Sunflowers
+    'paper_lantern': [('signpost', 0, 0), ('paper_lantern_s', 13, 14)],  # Paper Lantern on a post
+    'yarn': [('yarn_balls', 22, 12), ('yarn_basket', 0, 0)],  # Yarn Basket
 }
 
 # ---- tiny pixel icons and hats drawn here, pixel by pixel (palette below) ----
@@ -149,7 +237,6 @@ ICONS = {
     'heart': ['.kk.kk.', 'kprkrrk', 'krrrrrk', 'krrrrrk', '.krrrk.', '..krk..', '...k...'],
     'note': ['..kkk', '..kak', '..k..', '..k..', 'kkk..', 'kak..', 'kkk..'],
     'zz': ['kkkk', '..k.', '.k..', 'kkkk'],
-    'bang': ['.kkkkk.', 'kwwawwk', 'kwwawwk', 'kwwawwk', 'kwwwwwk', 'kwwawwk', '.kkkkk.', '..kk...', '..k....'],
     'up': ['.kkkkk.', 'kwwawwk', 'kwaaawk', 'kawawak', 'kwwawwk', 'kwwawwk', '.kkkkk.', '..kk...', '..k....'],
     'plus': ['..yyy..', '..yay..', 'yyyayyy', 'yaaaaay', 'yyyayyy', '..yay..', '..yyy..'],
     'spark': ['...y...', '...y...', '.y.a.y.', 'yyaaayy', '.y.a.y.', '...y...', '...y...'],
@@ -191,11 +278,25 @@ def src(path):
 def cut(key, x, y, w, h, opt):
     if key.startswith('SC:'):
         im = src(SC.format(key[3:]))
+    elif key.startswith('F16:'):
+        im = src(F16.format(key[4:]))
+    elif key.startswith('PEONY:'):
+        im = src(PEONY.format(key[6:]))
     else:
         im = src(FILES[key])
     im = im.crop((x, y, x + w, y + h))
     for (cx, cy, cw, ch) in opt.get('clear', []):  # wipe a neighbour that overlaps the box
         im.paste((0, 0, 0, 0), (cx - x, cy - y, cx - x + cw, cy - y + ch))
+    if opt.get('div'):  # art stored blown up (each pixel a d x d block): back to its pixels
+        d = opt['div']
+        im = im.resize((im.width // d, im.height // d), Image.NEAREST)
+    if opt.get('frame'):  # keep only the frame's colours: the rest of the box is glass
+        keep = set(opt['frame'])
+        px = im.load()
+        for j in range(im.height):
+            for i in range(im.width):
+                if px[i, j][:3] not in keep:
+                    px[i, j] = (0, 0, 0, 0)
     if opt.get('glass'):
         px = im.load()
         for j in range(im.height):
@@ -270,6 +371,13 @@ def build_bird():
 def main():
     os.makedirs(OUT, exist_ok=True)
     images = {k: cut(*v) for k, v in CUTS.items()}
+    for k, parts in COMPOSE.items():
+        w = max(x + images[c].width for c, x, y in parts)
+        h = max(y + images[c].height for c, x, y in parts)
+        im = Image.new('RGBA', (w, h), (0, 0, 0, 0))
+        for c, x, y in parts:
+            im.alpha_composite(images[c], (x, y))
+        images[k] = im
     for k, rows in ICONS.items():
         images[k] = icon(rows)
     sheet, rects = pack(images)

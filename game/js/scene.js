@@ -13,7 +13,8 @@ const DAY = '#f3e6da'; // a soft warm grade over the room by day (lofi, never gl
 const NIGHT = '#463e7c'; // ... and this at full night
 const WALK = 34; // px per second
 const STATIONS_OF = ROOMS.map((_, i) => STATIONS.filter((s) => s.room === i));
-const DECOR_SLOT = { plant: 'plant', clock: 'clock_0', candle: 'candles_0', picture: 'painting' };
+const FLOAT_TOP = 78; // floating numbers start below this line (never up in the window or sky)
+const FLOAT_BOT = 132;
 
 export class Scene {
   constructor(canvas, sprites, fxLayer) {
@@ -66,9 +67,10 @@ export class Scene {
       const sp = L.spots[i];
       const P = propOf(sp);
       const built = game.stations[def.id].level > 0;
-      out.stations.push({ def, sp, P, built, x: sp.x, y: BACK - P.h, w: P.w, h: P.h });
+      const base = sp.base ?? BACK;
+      out.stations.push({ def, sp, P, built, base, x: sp.x, y: base - P.h, w: P.w, h: P.h });
       const cat = game.cats.find((c) => c.station === def.id);
-      if (cat && built) out.cats.push({ cat, x: sp.cat, y: BACK, want: sp.want, station: def.id, nap: cat.purr <= 0 && cat.cd > 0 });
+      if (cat && built) out.cats.push({ cat, x: sp.cat, y: base, want: sp.want, station: def.id, nap: cat.purr <= 0 && cat.cd > 0 });
     });
     // lounging cats: spread over the open rooms in order
     const open = Math.max(1, game.rooms);
@@ -89,16 +91,17 @@ export class Scene {
   }
 
   // ---------- the cached static room ----------
-  roomLayer(game) {
+  roomLayer(game, lay = this.layout(game)) {
     const built = STATIONS_OF[this.view].map((s) => game.stations[s.id].level > 0);
-    const key = built.join();
+    const under = lay.decor.filter((d) => d.under).map((d) => ({ sprite: d.def.sprite, x: d.x, y: d.y }));
+    const key = `${built.join()}|${under.map((d) => d.sprite).join()}`;
     let l = this.layers.get(this.view);
     if (!l || l.key !== key) {
       const c = l ? l.canvas : document.createElement('canvas');
       c.width = W; c.height = H;
       const ctx = c.getContext('2d');
       ctx.imageSmoothingEnabled = false;
-      paintRoom(ctx, this.sp, this.view, built);
+      paintRoom(ctx, this.sp, this.view, built, under);
       l = { key, canvas: c };
       this.layers.set(this.view, l);
     }
@@ -108,6 +111,7 @@ export class Scene {
   // Night tint (multiplied over the room) and warm light (added), redrawn only when the time of
   // day moves a step, a station is built or the room changes.
   lights(game, tod, lay) {
+    const L = LAYOUT[this.view];
     const step = Math.round(tod.night * 40);
     const key = `${this.view}|${step}|${lay.stations.map((s) => (s.built ? 1 : 0)).join('')}|${lay.decor.length}`;
     if (this.light && this.light.key === key) return this.light;
@@ -117,7 +121,7 @@ export class Scene {
     const glow = this.light ? this.light.glow : mk();
     const tc = tint.getContext('2d');
     tc.globalCompositeOperation = 'source-over';
-    tc.fillStyle = mix(DAY, NIGHT, night);
+    tc.fillStyle = mix(DAY, L.night || NIGHT, night);
     tc.fillRect(0, 0, W, H);
     const v = tc.createRadialGradient(W / 2, H * 0.55, H * 0.45, W / 2, H * 0.55, W * 0.62); // a soft vignette
     v.addColorStop(0, 'rgba(60,40,70,0)');
@@ -128,9 +132,8 @@ export class Scene {
     gc.clearRect(0, 0, W, H);
     const pools = [];
     for (const s of lay.stations) if (s.built) pools.push({ x: s.x + s.P.light[0], y: s.y + s.P.light[1], r: s.P.light[2] * 2.2, a: 1 });
-    const L = LAYOUT[this.view];
     for (const l of L.lamps) pools.push({ x: l.x, y: l.y, r: l.r * 2.2, a: 1 });
-    for (const d of lay.decor) if (d.def.id === 'candle') pools.push({ x: d.x + 8, y: d.y + 8, r: 40, a: 0.8 });
+    for (const d of lay.decor) if (d.glow) pools.push({ x: d.x + d.glow[0], y: d.y + d.glow[1], r: d.glow[2], a: 0.8 });
     const radial = (ctx, x, y, r, col, a) => {
       const g = ctx.createRadialGradient(x, y, 0, x, y, r);
       g.addColorStop(0, col.replace('A', a));
@@ -145,8 +148,8 @@ export class Scene {
     }
     // a soft day beam from the window onto the floor
     const day = 1 - night;
-    if (day > 0.05) {
-      const wx = L.window.x;
+    if (day > 0.05 && L.beam !== undefined) {
+      const wx = L.beam;
       gc.globalCompositeOperation = 'lighter';
       gc.fillStyle = `rgba(255,240,200,${(0.07 * day).toFixed(3)})`;
       gc.beginPath();
@@ -163,6 +166,10 @@ export class Scene {
     const lay = this.layout(game);
     const st = (id) => lay.stations.find((s) => s.def.id === id);
     const catOf = (id) => lay.cats.find((c) => c.cat.id === id);
+    // After a long jump (a hidden tab, offline time) hearts come in a heap: show at most one per
+    // cat and a few in all, each at its own height and time, so they never line up in a row.
+    const hearted = new Set();
+    let hearts = 0;
     for (const e of events) {
       switch (e.type) {
         case 'dish': {
@@ -171,19 +178,25 @@ export class Scene {
           const a = this.sa(e.station);
           a.pop = 1;
           a.hop = 1;
-          this.fx.coins(e.station, (s.x + s.P.dish[0]) * this.k, (s.y + s.P.dish[1] - 26) * this.k, e.coins);
+          const fy = Math.max(FLOAT_TOP, Math.min(FLOAT_BOT, s.y + s.P.dish[1] - 12));
+          this.fx.coins(e.station, (s.x + s.P.dish[0]) * this.k, fy * this.k, e.coins);
           break;
         }
         case 'pet': case 'friend': {
           const c = catOf(e.cat);
-          if (!c) break;
+          if (!c || hearted.has(e.cat) || hearts >= 6) break;
+          hearted.add(e.cat); hearts++;
           const n = e.type === 'friend' ? 6 : 3;
           for (let k = 0; k < n; k++) this.add({ icon: 'heart', x: c.x + (k - (n - 1) / 2) * 6, y: c.y - 24, vx: (k - (n - 1) / 2) * 6, vy: -16 - k * 2, life: 1.4, delay: k * 0.12 });
           break;
         }
         case 'purrHeart': {
           const c = catOf(e.cat);
-          if (c) this.add({ icon: 'heart', x: c.x, y: c.y - 22, vx: 2, vy: -12, life: 1.6 });
+          if (!c || hearted.has(e.cat) || hearts >= 4) break;
+          hearted.add(e.cat);
+          const j = hash(this.t * 3.1 + hearts * 7.7 + c.x);
+          this.add({ icon: 'heart', x: c.x + (j - 0.5) * 8, y: c.y - 20 - j * 6, vx: 2 - j * 4, vy: -10 - j * 4, life: 1.6, delay: hearts * 0.35 + j * 0.2 });
+          hearts++;
           break;
         }
         case 'upgrade': case 'milestone': case 'build': {
@@ -311,17 +324,18 @@ export class Scene {
     const ctx = this.ctx;
     if (!game) return;
     const lay = this.layout(game);
-    const tod = timeOfDay(game.time);
-    const rain = rainAt(game.time);
     const L = LAYOUT[this.view];
+    const tod = timeOfDay(game.time, L.nightBias || 0);
+    const rain = rainAt(game.time);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
-    this.drawSky(ctx, L.window, tod, rain);
-    ctx.drawImage(this.roomLayer(game), 0, 0);
+    this.drawSky(ctx, L, tod, rain);
+    ctx.drawImage(this.roomLayer(game, lay), 0, 0);
+    if (L.water) this.drawWater(ctx, L.water, tod, rain);
     // living parts of the stations
     for (const s of lay.stations) this.drawStation(ctx, game, s);
     // decor
-    for (const d of lay.decor) this.drawDecor(ctx, d);
+    for (const d of lay.decor) if (!d.under) this.drawDecor(ctx, d);
     // cats, back to front
     const cats = lay.cats.slice().sort((a, b) => (this.actors[a.cat.id]?.y ?? a.y) - (this.actors[b.cat.id]?.y ?? b.y));
     for (const c of cats) this.drawCatOn(ctx, c);
@@ -333,58 +347,122 @@ export class Scene {
     ctx.drawImage(li.glow, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
     this.drawMotes(ctx, tod);
+    if (L.fireflies) this.drawFireflies(ctx, tod);
+    if (L.outdoor && rain > 0) this.drawRain(ctx, 0, 0, W, H, rain, 26);
     // over the light: dish pops, bubbles, particles, the bird
     for (const s of lay.stations) this.drawOver(ctx, game, s);
     this.drawParticles(ctx);
     this.drawBirdNow(ctx, game);
   }
 
-  drawSky(ctx, win, tod, rain) {
+  // The live sky: a window's glass or the open sky over an outdoor room (L.sky).
+  drawSky(ctx, L, tod, rain) {
+    const sk = L.sky;
     const bands = skyBands(tod);
-    const w = 64, h = 64;
+    const bh = Math.ceil(sk.h / 4);
     for (let i = 0; i < 4; i++) {
       ctx.fillStyle = rain ? mix(bands[i], '#8a90a8', rain * 0.45) : bands[i];
-      ctx.fillRect(win.x, win.y + i * 16, w, 16);
+      ctx.fillRect(sk.x, sk.y + i * bh, sk.w, bh);
     }
-    if (tod.night > 0.6) {
-      ctx.fillStyle = `rgba(255,248,220,${((tod.night - 0.6) * 2.2 * (1 - rain)).toFixed(2)})`;
-      for (let i = 0; i < 9; i++) {
-        const tw = hash(i * 7.3 + Math.floor(this.t * 0.7 + i)) > 0.2 ? 1 : 0;
-        if (tw) ctx.fillRect(win.x + 3 + Math.floor(hash(i * 3.1) * 58), win.y + 3 + Math.floor(hash(i * 5.7) * 34), 1, 1);
+    if (tod.night > 0.5) {
+      const a = Math.min(1, (tod.night - 0.5) * 2.4) * (1 - rain);
+      ctx.fillStyle = `rgba(255,248,220,${a.toFixed(2)})`;
+      const n = Math.round(sk.w * sk.h / 450) + 4;
+      for (let i = 0; i < n; i++) {
+        if (hash(i * 7.3 + Math.floor(this.t * 0.7 + i)) <= 0.2) continue;
+        ctx.fillRect(sk.x + 3 + Math.floor(hash(i * 3.1) * (sk.w - 6)), sk.y + 2 + Math.floor(hash(i * 5.7) * (sk.h * 0.6)), 1, 1);
       }
-      // the moon
-      ctx.fillStyle = '#fff4cc';
-      ctx.fillRect(win.x + 44, win.y + 12, 6, 6);
-      ctx.fillRect(win.x + 45, win.y + 11, 4, 8);
-      ctx.fillRect(win.x + 43, win.y + 13, 8, 4);
+      const m = L.moon || { x: sk.x + sk.w - 18, y: sk.y + 14, r: 4 };
+      this.drawMoon(ctx, m, Math.min(1, (tod.night - 0.5) * 3) * (1 - rain * 0.6));
     } else if (tod.night < 0.4 && !rain) {
-      // a slow cloud
-      const cx = win.x + ((this.t * 2) % 90) - 20;
+      // a few slow clouds
       ctx.fillStyle = 'rgba(255,255,255,0.75)';
-      ctx.fillRect(cx, win.y + 20, 16, 3); ctx.fillRect(cx + 3, win.y + 18, 8, 2);
+      const n = Math.max(1, Math.round(sk.w / 90));
+      for (let i = 0; i < n; i++) {
+        const span = sk.w + 40;
+        const cx = sk.x + ((this.t * (2 + i * 0.7) + hash(i * 4.1) * span) % span) - 20;
+        const cy = sk.y + 8 + Math.floor(hash(i * 2.9) * Math.min(20, sk.h * 0.35));
+        ctx.fillRect(Math.round(cx), cy + 2, 16, 3); ctx.fillRect(Math.round(cx) + 3, cy, 8, 2);
+      }
+    }
+    if (rain > 0 && !L.outdoor) this.drawRain(ctx, sk.x, sk.y, sk.w, sk.h, rain, 14);
+  }
+
+  // A pixel moon: a round disc, a few soft craters and a faint halo (big over the Moon Garden).
+  drawMoon(ctx, m, a) {
+    if (a <= 0) return;
+    ctx.save();
+    ctx.globalAlpha = a * 0.18;
+    ctx.fillStyle = '#fff4cc';
+    for (const g of [m.r + 6, m.r + 3]) this.disc(ctx, m.x, m.y, g);
+    ctx.globalAlpha = a;
+    this.disc(ctx, m.x, m.y, m.r);
+    if (m.r >= 6) {
+      ctx.fillStyle = '#eadcae';
+      this.disc(ctx, m.x - m.r * 0.35, m.y - m.r * 0.2, m.r * 0.28);
+      this.disc(ctx, m.x + m.r * 0.3, m.y + m.r * 0.35, m.r * 0.2);
+      this.disc(ctx, m.x + m.r * 0.4, m.y - m.r * 0.45, m.r * 0.12);
+    }
+    ctx.restore();
+  }
+
+  disc(ctx, cx, cy, r) {
+    for (let y = -Math.floor(r); y <= Math.floor(r); y++) {
+      const w = Math.floor(Math.sqrt(r * r - y * y));
+      ctx.fillRect(Math.round(cx - w), Math.round(cy + y), w * 2 + 1, 1);
+    }
+  }
+
+  drawRain(ctx, x0, y0, w, h, rain, n) {
+    ctx.fillStyle = `rgba(210,225,255,${(0.55 * rain).toFixed(2)})`;
+    const count = Math.round(n * Math.max(1, w * h / 9000));
+    for (let i = 0; i < count; i++) {
+      const sx = hash(i * 13.1) * w;
+      const sy = ((this.t * 80 + hash(i * 4.7) * h) % (h + 6)) - 6;
+      const x = Math.floor(x0 + ((sx - sy * 0.3) % w + w) % w), y = Math.floor(y0 + sy);
+      ctx.fillRect(x, y, 1, 3);
+    }
+  }
+
+  // The river: slow light glints drifting on the water, rain rings when it rains.
+  drawWater(ctx, wv, tod, rain) {
+    const light = tod.night > 0.6 ? 'rgba(255,226,170,0.5)' : 'rgba(235,250,255,0.6)';
+    ctx.fillStyle = light;
+    for (let i = 0; i < 16; i++) {
+      const y = wv.y0 + 4 + Math.floor(hash(i * 5.3) * (wv.y1 - wv.y0 - 8));
+      const x = Math.floor(((hash(i * 2.1) * W + this.t * (3 + hash(i) * 4)) % (W + 10)) - 5);
+      const on = hash(i * 9.7 + Math.floor(this.t * 1.5 + i)) > 0.35;
+      if (on) ctx.fillRect(x, y, 2 + (i % 3), 1);
     }
     if (rain > 0) {
-      ctx.fillStyle = `rgba(210,225,255,${(0.65 * rain).toFixed(2)})`;
-      for (let i = 0; i < 14; i++) {
-        const sx = hash(i * 13.1) * w;
-        const sy = ((this.t * 70 + hash(i * 4.7) * h) % (h + 6)) - 6;
-        const x = Math.floor(win.x + ((sx - sy * 0.3) % w + w) % w), y = Math.floor(win.y + sy);
-        ctx.fillRect(x, y, 1, 3);
+      ctx.fillStyle = `rgba(220,235,255,${(0.5 * rain).toFixed(2)})`;
+      for (let i = 0; i < 10; i++) {
+        const k = Math.floor(this.t * 3 + i * 0.37);
+        const x = Math.floor(hash(k * 3.3 + i) * W), y = wv.y0 + 3 + Math.floor(hash(k * 1.9 + i) * (wv.y1 - wv.y0 - 6));
+        const u = (this.t * 3 + i * 0.37) % 1;
+        const r = 1 + Math.floor(u * 3);
+        ctx.fillRect(x - r, y, r * 2 + 1, 1);
       }
     }
   }
 
-  drawStation(ctx, game, s) {
-    if (!s.built) return;
-    const info = game.stationInfo(s.def.id);
-    const sp = this.sp;
-    if (s.sp.prop === 'stove') {
-      drawAt(ctx, sp, 'teapot', s.x + 28, BACK - 29);
-    } else if (s.sp.prop === 'oven' && info.working) {
-      drawAt(ctx, sp, `ovenfire_${Math.floor(this.t * 6) % 2}`, s.x + 33, s.y + 87);
-    } else if (s.sp.prop === 'counter' && info.working && info.prog > 0.15) {
-      drawAt(ctx, sp, 'dish_pancakes', s.x + 16, s.y + 20);
+  // Fireflies over the garden at night.
+  drawFireflies(ctx, tod) {
+    if (tod.night < 0.55) return;
+    const a = Math.min(1, (tod.night - 0.55) * 3);
+    for (let i = 0; i < 9; i++) {
+      const glow = 0.5 + 0.5 * Math.sin(this.t * (1.3 + hash(i) * 1.5) + i * 2);
+      if (glow < 0.25) continue;
+      const x = 20 + hash(i * 3.7) * 280 + Math.sin(this.t * 0.4 + i) * 10;
+      const y = 80 + hash(i * 6.1) * 70 + Math.cos(this.t * 0.5 + i * 1.7) * 6;
+      ctx.fillStyle = `rgba(255,236,140,${(a * glow).toFixed(2)})`;
+      ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
     }
+  }
+
+  drawStation(ctx, game, s) {
+    if (!s.built || !s.P.live) return;
+    s.P.live(ctx, this.sp, s.sp, s.base, game.stationInfo(s.def.id), this.t);
   }
 
   drawOver(ctx, game, s) {
@@ -397,7 +475,8 @@ export class Scene {
       if (r) {
         ctx.save();
         ctx.globalAlpha = Math.min(1, a.pop * 3);
-        drawAt(ctx, this.sp, id, s.x + s.P.dish[0], s.y + s.P.dish[1] - 4 - Math.round(Math.min(1, u * 4) * 8));
+        const py = Math.max(FLOAT_TOP - 6, s.y + s.P.dish[1] - 4 - Math.round(Math.min(1, u * 4) * 8));
+        drawAt(ctx, this.sp, id, s.x + s.P.dish[0], py);
         ctx.restore();
       }
     }
@@ -416,7 +495,7 @@ export class Scene {
 
   drawDecor(ctx, d) {
     const id = d.def.id;
-    let spr = DECOR_SLOT[id] || id;
+    let spr = d.def.sprite;
     if (id === 'clock') spr = `clock_${[0, 1, 2, 1][Math.floor(this.t * 2) % 4]}`;
     if (id === 'candle') spr = `candles_${Math.floor(this.t * 5 + hash(Math.floor(this.t * 5))) % 3}`;
     drawA(ctx, this.sp, spr, d.x, d.y);
@@ -462,8 +541,8 @@ export class Scene {
 
   drawMotes(ctx, tod) {
     const day = 1 - tod.night;
-    if (day < 0.2) return;
-    const wx = LAYOUT[this.view].window.x;
+    const wx = LAYOUT[this.view].motes;
+    if (day < 0.2 || wx === undefined) return;
     ctx.fillStyle = `rgba(255,244,214,${(0.55 * day).toFixed(2)})`;
     for (let i = 0; i < 6; i++) {
       const u = (this.t * 0.03 + hash(i * 2.3)) % 1;
@@ -518,7 +597,7 @@ export class Scene {
       if (p.x >= r.x0 && p.x <= r.x1 && p.y >= r.y0 && p.y <= r.y1) return { type: 'cat', cat: c.cat.id };
     }
     for (const s of lay.stations) {
-      if (p.x >= s.x && p.x <= s.x + s.w && p.y >= Math.max(s.y, BACK - 80) && p.y <= BACK + 2) return { type: 'station', station: s.def.id };
+      if (p.x >= s.x && p.x <= s.x + s.w && p.y >= Math.max(s.y, s.base - 80) && p.y <= s.base + 2) return { type: 'station', station: s.def.id };
     }
     return null;
   }
@@ -551,7 +630,7 @@ export class Scene {
   stationRect(id, game) {
     const s = this.layout(game).stations.find((q) => q.def.id === id);
     if (!s) return null;
-    return { x: s.x * this.k, y: Math.max(0, s.y) * this.k, w: s.w * this.k, h: (BACK - Math.max(0, s.y)) * this.k };
+    return { x: s.x * this.k, y: Math.max(0, s.y) * this.k, w: s.w * this.k, h: (s.base - Math.max(0, s.y)) * this.k };
   }
 
   // New cats walk in from the door (main.js marks adopted cats).
